@@ -16,7 +16,7 @@ try:  # load env if available
 except Exception:
     pass
 
-# Default to gpt-4o-mini for cost-effective AI sorting
+# Default model for AI sorting
 DEFAULT_MODEL = os.getenv("AI_SORT_MODEL", "gpt-5-mini")
 
 

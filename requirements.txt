@@ -6,7 +6,7 @@ Flask>=3.0.0
 requests>=2.31.0
 beautifulsoup4>=4.12.2
 pandas>=2.1.0
-numpy==1.26.3
+numpy>=1.26.0
 pydantic>=2.3.0
 tls-client>=1.0.1
 markdownify>=1.1.0
@@ -14,10 +14,17 @@ regex>=2024.4.28
 python-dotenv>=1.0.1
 openai>=1.42.0
 
+# Optional dependencies
+# pyperclip>=1.8.0  # For clipboard support in CLI cover letter generator
+# weasyprint>=60.0  # For PDF report generation
+
 # Development dependencies (optional)
 # jupyter>=1.0.0
 # black
 # pre-commit
+# ruff
+# mypy
+# pytest
 
 # =============================================================================
 # System Dependencies (not installable via pip)
