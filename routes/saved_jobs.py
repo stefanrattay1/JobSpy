@@ -1,0 +1,139 @@
+"""
+Saved Jobs routes blueprint - handles saving and retrieving liked/saved jobs.
+"""
+
+import json
+from pathlib import Path
+from datetime import datetime
+
+from flask import Blueprint, jsonify, request, current_app
+
+saved_jobs_bp = Blueprint('saved_jobs', __name__)
+
+
+def get_saved_jobs_file() -> Path:
+    """Get the path to the saved jobs file."""
+    cache_dir = current_app.config['CACHE_DIR']
+    return cache_dir / "saved_jobs.json"
+
+
+def load_saved_jobs() -> list:
+    """Load saved jobs from file."""
+    saved_file = get_saved_jobs_file()
+    if saved_file.exists():
+        try:
+            with open(saved_file, 'r', encoding='utf-8') as f:
+                return json.load(f)
+        except (json.JSONDecodeError, IOError):
+            return []
+    return []
+
+
+def save_jobs_to_file(jobs: list):
+    """Save jobs to file."""
+    saved_file = get_saved_jobs_file()
+    saved_file.parent.mkdir(parents=True, exist_ok=True)
+    with open(saved_file, 'w', encoding='utf-8') as f:
+        json.dump(jobs, f, indent=2, ensure_ascii=False)
+
+
+@saved_jobs_bp.route("/saved-jobs", methods=["GET"])
+def get_saved_jobs():
+    """Get all saved jobs."""
+    try:
+        jobs = load_saved_jobs()
+        return jsonify({"jobs": jobs, "count": len(jobs)})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@saved_jobs_bp.route("/saved-jobs", methods=["POST"])
+def save_job():
+    """Save a job to the liked/saved list."""
+    try:
+        data = request.get_json()
+        if not data:
+            return jsonify({"error": "No data provided"}), 400
+        
+        # Required fields
+        job_data = {
+            "id": data.get("id") or f"{data.get('company', 'unknown')}_{data.get('title', 'unknown')}_{datetime.now().strftime('%Y%m%d%H%M%S')}",
+            "title": data.get("title", ""),
+            "company": data.get("company", ""),
+            "location": data.get("location", ""),
+            "job_url": data.get("job_url", ""),
+            "description": data.get("description", ""),
+            "site": data.get("site", ""),
+            "date_posted": data.get("date_posted", ""),
+            "drive_minutes": data.get("drive_minutes", 0),
+            "transit_minutes": data.get("transit_minutes", 0),
+            "saved_at": datetime.now().isoformat(),
+            "source_file": data.get("source_file", "")
+        }
+        
+        # Load existing jobs
+        jobs = load_saved_jobs()
+        
+        # Check if already saved (by job_url or id)
+        for existing in jobs:
+            if job_data.get("job_url") and existing.get("job_url") == job_data["job_url"]:
+                return jsonify({"error": "Job already saved", "already_saved": True}), 409
+        
+        # Add new job
+        jobs.insert(0, job_data)  # Add to beginning of list
+        save_jobs_to_file(jobs)
+        
+        return jsonify({"success": True, "job": job_data, "count": len(jobs)})
+    
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@saved_jobs_bp.route("/saved-jobs/<job_id>", methods=["DELETE"])
+def remove_saved_job(job_id):
+    """Remove a job from the saved list."""
+    try:
+        jobs = load_saved_jobs()
+        
+        # Find and remove the job
+        original_count = len(jobs)
+        jobs = [j for j in jobs if j.get("id") != job_id and j.get("job_url") != job_id]
+        
+        if len(jobs) == original_count:
+            return jsonify({"error": "Job not found"}), 404
+        
+        save_jobs_to_file(jobs)
+        
+        return jsonify({"success": True, "count": len(jobs)})
+    
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@saved_jobs_bp.route("/saved-jobs/check", methods=["POST"])
+def check_saved_status():
+    """Check if a job is already saved (by job_url)."""
+    try:
+        data = request.get_json()
+        job_url = data.get("job_url", "")
+        
+        if not job_url:
+            return jsonify({"saved": False})
+        
+        jobs = load_saved_jobs()
+        is_saved = any(j.get("job_url") == job_url for j in jobs)
+        
+        return jsonify({"saved": is_saved})
+    
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@saved_jobs_bp.route("/saved-jobs/clear", methods=["DELETE"])
+def clear_saved_jobs():
+    """Clear all saved jobs."""
+    try:
+        save_jobs_to_file([])
+        return jsonify({"success": True, "count": 0})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500

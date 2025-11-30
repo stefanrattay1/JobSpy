@@ -1,0 +1,16 @@
+[
+  {
+    "id": "Example_Company_Software_Engineer_20251130120000",
+    "title": "Software Engineer",
+    "company": "Example Company",
+    "location": "Berlin, Germany",
+    "job_url": "https://example.com/jobs/12345",
+    "description": "This is an example job description. The actual job descriptions will contain the full text from the job posting.",
+    "site": "linkedin",
+    "date_posted": "2025-11-30",
+    "drive_minutes": 25,
+    "transit_minutes": 45,
+    "saved_at": "2025-11-30T12:00:00.000000",
+    "source_file": "jobs_example_20251130_120000.csv"
+  }
+]

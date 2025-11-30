@@ -1,0 +1,98 @@
+\documentclass[11pt,a4paper]{article}
+
+% --- PACKAGES ---
+\usepackage[utf8]{inputenc}
+\usepackage{tabularx,array}
+\usepackage[T1]{fontenc}
+\usepackage[ngerman]{babel}
+\usepackage[a4paper,margin=16mm,top=18mm,bottom=18mm]{geometry}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{xurl} 
+\usepackage{tgheros}
+\usepackage[hidelinks]{hyperref}
+\usepackage{fontawesome} % Version 4 Icons
+\usepackage{graphicx}
+\renewcommand\familydefault{\sfdefault}
+\linespread{1.03}
+\setlength\parindent{0pt}
+\pagestyle{empty}
+
+% Colors
+\definecolor{accent}{RGB}{38,103,163}
+\definecolor{textgray}{gray}{0.12}
+\definecolor{muted}{gray}{0.38}
+\definecolor{rulegray}{gray}{0.88}
+\newcommand{\accentcolor}{accent}
+
+% Subtle pills and the contact box
+\usepackage[most]{tcolorbox}
+\tcbset{enhanced jigsaw}
+\newtcbox{\skill}{on line, boxrule=0.3pt, colback=white, colframe=rulegray,
+arc=2pt, outer arc=2pt, boxsep=1pt, left=4pt, right=4pt, top=1pt, bottom=1pt}
+\newtcolorbox{contactbox}{
+colback=gray!2, colframe=rulegray, boxrule=0.3pt,
+arc=2pt, left=6pt, right=6pt, top=3pt, bottom=3pt, boxsep=2pt}
+
+
+% Additional spacing between paragraphs for readability
+\setlength{\parskip}{0.15em}
+
+\begin{document}
+
+% --- HEADER ---
+\noindent
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{0.62\textwidth} >{\raggedleft\arraybackslash}p{0.34\textwidth}@{}}
+% Left cell (top aligned)
+\begin{minipage}[t]{\linewidth}\vspace{0pt}%
+{\huge\bfseries Your Name}\par
+\vspace{2pt}
+{\small\color{textgray} Your Title / Degree}%
+\end{minipage}
+&
+% Right cell (top aligned)
+\begin{minipage}[t]{\linewidth}\vspace{0pt}%
+\begin{contactbox}
+{\footnotesize\color{muted}%
+{\faMapMarker} Your Street 123, 12345 City, Country\\
+{\faPhone} (+49) 123-4567-8901 \\ 
+{\faEnvelope} \href{mailto:your.email@example.com}{your.email@example.com}}
+\end{contactbox}%
+\end{minipage}
+\end{tabularx}
+
+\vspace{1.1cm} 
+
+% --- RECIPIENT ---
+% Company Name \\
+% Department \\
+% Street Address \\
+% Postal Code City
+
+\vspace{1cm}
+
+% --- SUBJECT ---
+\textbf{\Large <<SUBJECT>>}
+
+\vspace{1cm} 
+
+% --- DATE ---
+\hfill City, <<DATE>>
+
+\vspace{0.5cm} 
+
+% --- TEXT ---
+<<SALUTATION>>
+
+<<BODY>>
+
+\vspace{1cm} 
+
+Best regards,
+
+% Optional: Include signature image
+% \includegraphics[width=0.13\textwidth]{signature.pdf}
+
+Your Name
+
+\end{document}

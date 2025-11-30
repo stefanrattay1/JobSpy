@@ -1,0 +1,49 @@
+# Virtual environments
+/venv/
+/.venv/
+
+# IDE
+/.idea/
+/.vscode/
+
+# Python cache
+**/__pycache__/
+**/.pytest_cache/
+*.pyc
+*.pyo
+*.pyd
+
+# Jupyter
+/.ipynb_checkpoints/
+
+# System files
+**/.DS_Store
+
+# Build artifacts
+dist/
+build/
+*.egg-info/
+
+# Environment variables
+.env
+.env.local
+
+# Personal data - DO NOT COMMIT
+# Ignore everything in personal/ except example files
+personal/*
+!personal/*.example.json
+
+# Cache files (keep only examples)
+cache/*
+!cache/*.example.json
+
+# Templates (keep only examples and index.html)
+templates/cover_letter_template.tex
+
+# Generated files - user-specific data
+cover_letters/
+reports/*.csv
+reports/*.html
+reports/*.pdf
+reports/*.md
+**/output/

@@ -1,0 +1,3272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JobSpy - Job Search & Cover Letters</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Marked.js for Markdown rendering -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <!-- DOMPurify for XSS protection -->
+    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.6/dist/purify.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        
+        :root {
+            --primary: #6366f1;
+            --primary-hover: #4f46e5;
+            --primary-light: #e0e7ff;
+            --success: #10b981;
+            --success-hover: #059669;
+            --error: #ef4444;
+            --warning: #f59e0b;
+            --bg: #f3f4f6;
+            --card-bg: #ffffff;
+            --border: #e5e7eb;
+            --text-primary: #111827;
+            --text-secondary: #6b7280;
+            --text-muted: #9ca3af;
+        }
+        
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg);
+            min-height: 100vh;
+            color: var(--text-primary);
+        }
+        
+        /* === LAYOUT === */
+        .app-container {
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+        
+        /* Sidebar */
+        .sidebar {
+            width: 380px;
+            min-width: 320px;
+            background: var(--card-bg);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+        }
+        
+        .sidebar-header {
+            padding: 20px;
+            border-bottom: 1px solid var(--border);
+        }
+        
+        .sidebar-header h1 {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .sidebar-header h1 span {
+            background: linear-gradient(135deg, var(--primary) 0%, #8b5cf6 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        /* Tabs */
+        .tabs {
+            display: flex;
+            border-bottom: 1px solid var(--border);
+            background: var(--card-bg);
+        }
+        
+        .tab-btn {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            background: none;
+            font-family: inherit;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            transition: all 0.2s;
+        }
+        
+        .tab-btn:hover {
+            color: var(--primary);
+            background: var(--bg);
+        }
+        
+        .tab-btn.active {
+            color: var(--primary);
+            border-bottom-color: var(--primary);
+        }
+        
+        /* View Container */
+        .view-container {
+            flex: 1;
+            display: none;
+            flex-direction: column;
+            height: 100%;
+            overflow: hidden;
+        }
+        
+        .view-container.active {
+            display: flex;
+        }
+        
+        /* === COVER LETTER VIEW STYLES === */
+        .file-select select {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 13px;
+            font-family: inherit;
+            background: var(--card-bg);
+            color: var(--text-primary);
+            cursor: pointer;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        
+        .file-select select:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px var(--primary-light);
+        }
+        
+        .search-section {
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border);
+        }
+        
+        .search-box {
+            position: relative;
+        }
+        
+        .search-box input {
+            width: 100%;
+            padding: 10px 12px 10px 38px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 13px;
+            font-family: inherit;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        
+        .search-box input:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px var(--primary-light);
+        }
+        
+        .search-box::before {
+            content: "";
+            position: absolute;
+            left: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 16px;
+            height: 16px;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%239ca3af'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z'/%3E%3C/svg%3E");
+            background-size: contain;
+        }
+        
+        .job-count {
+            font-size: 12px;
+            color: var(--text-muted);
+            padding: 8px 20px;
+            background: var(--bg);
+        }
+        
+        .job-list {
+            flex: 1;
+            overflow-y: auto;
+        }
+        
+        .job-list:focus {
+            outline: none;
+        }
+        
+        .job-list-loading {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 40px 20px;
+            color: var(--text-muted);
+        }
+        
+        .job-list-loading .spinner {
+            width: 32px;
+            height: 32px;
+            border: 3px solid var(--border);
+            border-top-color: var(--primary);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin-bottom: 12px;
+        }
+        
+        .job-item {
+            padding: 14px 20px;
+            border-bottom: 1px solid var(--border);
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+        
+        .job-item:hover {
+            background: var(--bg);
+        }
+        
+        .job-item.selected {
+            background: var(--primary-light);
+            border-left: 3px solid var(--primary);
+            padding-left: 17px;
+        }
+        
+        .job-item.focused {
+            outline: 2px solid var(--primary);
+            outline-offset: -2px;
+        }
+        
+        .job-item h3 {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 4px;
+            line-height: 1.4;
+        }
+        
+        .job-item .company {
+            font-size: 12px;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+        }
+        
+        .job-meta {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 500;
+        }
+        
+        .badge-location {
+            background: #dbeafe;
+            color: #1e40af;
+        }
+        
+        .badge-date {
+            background: #f3e8ff;
+            color: #6b21a8;
+        }
+        
+        .badge-remote {
+            background: #d1fae5;
+            color: #065f46;
+        }
+        
+        .badge-lang {
+            background: #fef3c7;
+            color: #92400e;
+        }
+        
+        .badge-drive {
+            background: #e0f2fe;
+            color: #0369a1;
+        }
+        
+        .badge-transit {
+            background: #fce7f3;
+            color: #9d174d;
+        }
+        
+        .empty-state {
+            padding: 40px 20px;
+            text-align: center;
+            color: var(--text-muted);
+        }
+        
+        .empty-state svg {
+            width: 48px;
+            height: 48px;
+            margin-bottom: 12px;
+            opacity: 0.5;
+        }
+        
+        .placeholder-message {
+            padding: 60px 20px;
+            text-align: center;
+            color: var(--text-muted);
+        }
+        
+        .placeholder-message svg {
+            width: 64px;
+            height: 64px;
+            margin-bottom: 16px;
+            opacity: 0.4;
+        }
+        
+        .placeholder-message h3 {
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+        }
+        
+        .placeholder-message p {
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+        
+        /* Main Content Area */
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            background: var(--bg);
+        }
+        
+        .content-scroll {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px;
+        }
+        
+        .card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            margin-bottom: 20px;
+        }
+        
+        .card-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        
+        .card-header h2 {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .card-body {
+            padding: 20px;
+        }
+        
+        /* Job Details Grid */
+        .details-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+        
+        .detail-item label {
+            display: block;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text-muted);
+            margin-bottom: 6px;
+        }
+        
+        .detail-item .value {
+            font-size: 14px;
+            color: var(--text-primary);
+            font-weight: 500;
+        }
+        
+        .detail-item .value a {
+            color: var(--primary);
+            text-decoration: none;
+        }
+        
+        .detail-item .value a:hover {
+            text-decoration: underline;
+        }
+        
+        /* Language Toggle - Compact Design */
+        .language-section {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 10px;
+            background: var(--bg);
+            border-radius: 6px;
+            margin-bottom: 12px;
+        }
+        
+        .language-section span {
+            font-size: 11px;
+            font-weight: 500;
+            color: var(--text-muted);
+        }
+        
+        .language-toggle {
+            display: flex;
+            gap: 2px;
+            background: var(--border);
+            border-radius: 4px;
+            padding: 2px;
+        }
+        
+        .language-toggle input {
+            display: none;
+        }
+        
+        .language-toggle label {
+            padding: 4px 10px;
+            border: none;
+            border-radius: 3px;
+            font-size: 11px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.15s;
+            background: transparent;
+            color: var(--text-secondary);
+        }
+        
+        .language-toggle label:hover {
+            color: var(--text-primary);
+        }
+        
+        .language-toggle input:checked + label {
+            background: var(--card-bg);
+            color: var(--primary);
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+        }
+        
+        /* Description Box with Markdown */
+        .description-box {
+            max-height: 300px;
+            overflow-y: auto;
+            padding: 20px;
+            background: var(--bg);
+            border-radius: 8px;
+            font-size: 13px;
+            line-height: 1.7;
+            color: var(--text-secondary);
+        }
+        
+        .description-box h1,
+        .description-box h2,
+        .description-box h3,
+        .description-box h4 {
+            color: var(--text-primary);
+            margin-top: 1em;
+            margin-bottom: 0.5em;
+        }
+        
+        .description-box h1 { font-size: 1.3em; }
+        .description-box h2 { font-size: 1.15em; }
+        .description-box h3 { font-size: 1.05em; }
+        
+        .description-box p {
+            margin-bottom: 0.75em;
+        }
+        
+        .description-box ul,
+        .description-box ol {
+            margin-left: 1.5em;
+            margin-bottom: 0.75em;
+        }
+        
+        .description-box li {
+            margin-bottom: 0.25em;
+        }
+        
+        .description-box strong {
+            color: var(--text-primary);
+            font-weight: 600;
+        }
+        
+        .description-box code {
+            background: #e5e7eb;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 0.9em;
+        }
+        
+        /* Cover Letter Output - Paper Style */
+        .paper-container {
+            background: #e5e7eb;
+            border-radius: 8px;
+            padding: 24px;
+            display: flex;
+            justify-content: center;
+        }
+        
+        .paper {
+            background: white;
+            width: 100%;
+            max-width: 700px;
+            min-height: 400px;
+            padding: 48px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            font-family: 'Georgia', 'Times New Roman', serif;
+            font-size: 14px;
+            line-height: 1.8;
+            color: #1f2937;
+            white-space: pre-wrap;
+        }
+        
+        .paper.placeholder {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-muted);
+            font-family: 'Inter', sans-serif;
+            font-style: italic;
+        }
+        
+        /* Loading State */
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 60px 20px;
+        }
+        
+        .loading.active {
+            display: block;
+        }
+        
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid var(--border);
+            border-top-color: var(--primary);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin: 0 auto 16px;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        .loading p {
+            color: var(--text-secondary);
+            font-size: 14px;
+        }
+        
+        .loading p.sub {
+            color: var(--text-muted);
+            font-size: 12px;
+            margin-top: 4px;
+        }
+        
+        /* Sticky Actions Bar */
+        .actions-bar {
+            padding: 16px 24px;
+            background: var(--card-bg);
+            border-top: 1px solid var(--border);
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            font-family: inherit;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+        }
+        
+        .btn-primary:hover:not(:disabled) {
+            background: var(--primary-hover);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+        }
+        
+        .btn-primary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        .btn-secondary {
+            background: var(--bg);
+            color: var(--text-primary);
+            border: 1px solid var(--border);
+        }
+        
+        .btn-secondary:hover:not(:disabled) {
+            background: var(--border);
+        }
+        
+        .btn-secondary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        .btn-success {
+            background: var(--success);
+            color: white;
+        }
+        
+        .btn-success:hover:not(:disabled) {
+            background: var(--success-hover);
+        }
+        
+        .btn-success:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        .btn-pdf {
+            background: #dc2626;
+            color: white;
+        }
+        
+        .btn-pdf:hover:not(:disabled) {
+            background: #b91c1c;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(220, 38, 38, 0.3);
+        }
+        
+        .btn-pdf:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        .btn-pdf.unavailable {
+            background: #9ca3af;
+            cursor: help;
+        }
+        
+        /* === JOB SEARCH VIEW STYLES === */
+        .search-config-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+            margin-bottom: 24px;
+        }
+        
+        .form-group {
+            margin-bottom: 16px;
+        }
+        
+        .form-group label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 8px;
+        }
+        
+        .form-group textarea,
+        .form-group input[type="text"],
+        .form-group input[type="number"] {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 13px;
+            font-family: inherit;
+            transition: border-color 0.2s;
+        }
+        
+        .form-group textarea:focus,
+        .form-group input:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px var(--primary-light);
+        }
+        
+        .form-group textarea {
+            min-height: 120px;
+            resize: vertical;
+        }
+        
+        .form-hint {
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-top: 6px;
+        }
+        
+        .checkbox-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        
+        .checkbox-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 12px;
+            background: var(--bg);
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            cursor: pointer;
+            font-size: 13px;
+        }
+        
+        .checkbox-item:hover {
+            border-color: var(--primary);
+        }
+        
+        .checkbox-item input:checked + span {
+            color: var(--primary);
+            font-weight: 500;
+        }
+        
+        .progress-container {
+            margin-top: 24px;
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            overflow: hidden;
+            display: none;
+        }
+        
+        .progress-container.active {
+            display: block;
+        }
+        
+        .progress-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .progress-title {
+            font-size: 14px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .progress-bar-bg {
+            height: 4px;
+            background: var(--bg);
+            width: 100%;
+        }
+        
+        .progress-bar-fill {
+            height: 100%;
+            background: var(--primary);
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+        
+        .log-container {
+            height: 300px;
+            overflow-y: auto;
+            padding: 16px 20px;
+            background: #1f2937;
+            color: #e5e7eb;
+            font-family: 'Monaco', 'Consolas', monospace;
+            font-size: 12px;
+            line-height: 1.6;
+        }
+        
+        .log-entry {
+            margin-bottom: 4px;
+            display: flex;
+            gap: 8px;
+        }
+        
+        .log-time {
+            color: #6b7280;
+            flex-shrink: 0;
+        }
+        
+        .log-msg.info { color: #e5e7eb; }
+        .log-msg.warning { color: #fbbf24; }
+        .log-msg.error { color: #ef4444; }
+        .log-msg.success { color: #34d399; }
+        .log-msg.result { color: #9ca3af; }
+        .log-msg.location { color: #60a5fa; font-weight: bold; }
+        .log-msg.query { color: #a78bfa; }
+        
+        /* Toast Notifications */
+        .toast-container {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        
+        .toast {
+            padding: 12px 20px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            animation: slideIn 0.3s ease;
+            max-width: 400px;
+        }
+        
+        .toast.success {
+            background: #ecfdf5;
+            color: #065f46;
+            border: 1px solid #a7f3d0;
+        }
+        
+        .toast.error {
+            background: #fef2f2;
+            color: #991b1b;
+            border: 1px solid #fecaca;
+        }
+        
+        .toast.info {
+            background: #eff6ff;
+            color: #1e40af;
+            border: 1px solid #bfdbfe;
+        }
+        
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+        
+        @keyframes slideOut {
+            from {
+                transform: translateX(0);
+                opacity: 1;
+            }
+            to {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+        }
+        
+        /* Keyboard shortcuts hint */
+        .keyboard-hint {
+            font-size: 11px;
+            color: var(--text-muted);
+            padding: 8px 20px;
+            border-top: 1px solid var(--border);
+            background: var(--bg);
+        }
+        
+        .keyboard-hint kbd {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            padding: 2px 6px;
+            font-family: inherit;
+            font-size: 10px;
+        }
+        
+        /* Responsive */
+        @media (max-width: 900px) {
+            .app-container {
+                flex-direction: column;
+            }
+            
+            .sidebar {
+                width: 100%;
+                height: auto;
+                border-right: none;
+                border-bottom: 1px solid var(--border);
+            }
+            
+            .search-config-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        /* Modal Styles */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(2px);
+        }
+        
+        .modal-overlay.active {
+            display: flex;
+        }
+        
+        .modal-content {
+            background: var(--card-bg);
+            border-radius: 12px;
+            width: 90%;
+            max-width: 600px;
+            max-height: 90vh;
+            overflow: hidden;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+            animation: modalSlideIn 0.2s ease;
+        }
+        
+        @keyframes modalSlideIn {
+            from {
+                transform: translateY(-20px);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+        
+        .modal-header {
+            padding: 20px 24px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .modal-header h3 {
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+        
+        .modal-close {
+            background: none;
+            border: none;
+            font-size: 24px;
+            color: var(--text-muted);
+            cursor: pointer;
+            padding: 0;
+            line-height: 1;
+        }
+        
+        .modal-close:hover {
+            color: var(--text-primary);
+        }
+        
+        .modal-body {
+            padding: 24px;
+        }
+        
+        .modal-hint {
+            font-size: 13px;
+            color: var(--text-secondary);
+            margin-bottom: 16px;
+            line-height: 1.5;
+        }
+        
+        .quick-edits {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 16px;
+            align-items: center;
+        }
+        
+        .quick-edits-label {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-muted);
+            margin-right: 4px;
+        }
+        
+        .quick-edit-btn {
+            padding: 6px 12px;
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            background: var(--bg);
+            font-size: 12px;
+            font-family: inherit;
+            color: var(--text-secondary);
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .quick-edit-btn:hover {
+            border-color: var(--primary);
+            color: var(--primary);
+            background: var(--primary-light);
+        }
+        
+        .modal-body textarea {
+            width: 100%;
+            min-height: 120px;
+            padding: 12px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 14px;
+            font-family: inherit;
+            resize: vertical;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        
+        .modal-body textarea:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px var(--primary-light);
+        }
+        
+        .modal-footer {
+            padding: 16px 24px;
+            border-top: 1px solid var(--border);
+            display: flex;
+            justify-content: flex-end;
+            gap: 12px;
+            background: var(--bg);
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h1>🔍 <span>JobSpy</span></h1>
+                <div class="tabs">
+                    <button class="tab-btn active" data-tab="search" onclick="switchTab('search')">Search</button>
+                    <button class="tab-btn" data-tab="jobs" onclick="switchTab('jobs')">Jobs</button>
+                    <button class="tab-btn" data-tab="saved" onclick="switchTab('saved')">Saved</button>
+                </div>
+            </div>
+            
+            <!-- Search Sidebar Content -->
+            <div id="sidebar-search" class="view-container active">
+                <div class="card-body">
+                    <p style="font-size: 13px; color: var(--text-secondary); line-height: 1.5;">
+                        Configure your job search parameters and start a new search. Results will be saved as CSV files which you can then use to generate cover letters.
+                    </p>
+                    <div style="margin-top: 20px;">
+                        <div class="detail-item">
+                            <label>Status</label>
+                            <div class="value" id="searchStatus">Ready</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Jobs Sidebar Content -->
+            <div id="sidebar-jobs" class="view-container">
+                <div class="sidebar-header" style="border-bottom: none; padding-bottom: 0;">
+                    <div class="file-select">
+                        <select id="csvSelect" onchange="loadJobs()">
+                            <option value="">Select a job report...</option>
+                            {% for file in csv_files %}
+                            <option value="{{ file.name }}">{{ file.display }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                
+                <div class="search-section">
+                    <div class="search-box">
+                        <input type="text" id="searchInput" placeholder="Search jobs..." oninput="filterJobs()">
+                    </div>
+                </div>
+                
+                <div class="job-count" id="jobCount">No jobs loaded</div>
+                
+                <div class="job-list" id="jobList" tabindex="0">
+                    <div class="empty-state">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                        <p>Select a CSV file to load jobs</p>
+                    </div>
+                </div>
+                
+                <div class="keyboard-hint">
+                    <kbd>↑</kbd> <kbd>↓</kbd> Navigate jobs &nbsp;|&nbsp; <kbd>Enter</kbd> Select &nbsp;|&nbsp; <kbd>G</kbd> Generate
+                </div>
+            </div>
+            
+            <!-- Saved Jobs Sidebar Content -->
+            <div id="sidebar-saved" class="view-container">
+                <div class="search-section">
+                    <div class="search-box">
+                        <input type="text" id="savedSearchInput" placeholder="Search saved jobs..." oninput="filterSavedJobs()">
+                    </div>
+                </div>
+                
+                <div class="job-count" id="savedJobCount">No saved jobs</div>
+                
+                <div class="job-list" id="savedJobList" tabindex="0">
+                    <div class="empty-state">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+                        </svg>
+                        <p>No saved jobs yet</p>
+                        <p style="font-size: 11px; margin-top: 8px;">Click the ❤️ button on a job to save it</p>
+                    </div>
+                </div>
+                
+                <div class="keyboard-hint">
+                    <kbd>↑</kbd> <kbd>↓</kbd> Navigate &nbsp;|&nbsp; <kbd>Enter</kbd> Select &nbsp;|&nbsp; <kbd>Del</kbd> Remove
+                </div>
+            </div>
+        </aside>
+        
+        <!-- Main Content -->
+        <main class="main-content">
+            
+            <!-- Job Search View -->
+            <div id="view-search" class="view-container active">
+                <div class="content-scroll">
+                    <div class="card">
+                        <div class="card-header">
+                            <h2>
+                                <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                                </svg>
+                                Search Configuration
+                            </h2>
+                        </div>
+                        <div class="card-body">
+                            <div class="search-config-grid">
+                                <div>
+                                    <div class="form-group">
+                                        <label>Search Queries (one per line)</label>
+                                        <textarea id="searchQueries" placeholder="process engineer&#10;python developer"></textarea>
+                                        <div class="form-hint">Enter job titles or keywords to search for.</div>
+                                    </div>
+                                    
+                                    <div class="form-group">
+                                        <label>Locations (one per line)</label>
+                                        <textarea id="searchLocations" placeholder="Düsseldorf, Germany&#10;Berlin, Germany"></textarea>
+                                        <div class="form-hint">Enter cities or regions.</div>
+                                    </div>
+                                </div>
+                                
+                                <div>
+                                    <div class="form-group">
+                                        <label>Job Sites</label>
+                                        <div class="checkbox-group" id="siteCheckboxes">
+                                            <!-- Populated by JS -->
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="form-group">
+                                        <label>Results per Query</label>
+                                        <input type="number" id="resultsWanted" value="70" min="10" max="500">
+                                    </div>
+                                    
+                                    <div class="form-group">
+                                        <label>Max Age (Hours)</label>
+                                        <input type="number" id="hoursOld" value="168" min="1">
+                                    </div>
+                                    
+                                    <div class="form-group">
+                                        <label>Distance (km)</label>
+                                        <input type="number" id="distanceKm" value="25" min="5">
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="actions-bar" style="border-top: none; padding: 0; background: none;">
+                                <button class="btn btn-primary" id="startSearchBtn" onclick="startSearch()">
+                                    <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    </svg>
+                                    Start Search
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="progress-container" id="progressContainer">
+                        <div class="progress-header">
+                            <div class="progress-title">
+                                <div class="spinner" style="width: 16px; height: 16px; margin: 0; border-width: 2px;"></div>
+                                <span id="progressStatus">Searching...</span>
+                            </div>
+                            <button class="btn btn-secondary" style="padding: 4px 12px; font-size: 11px;" onclick="cancelSearch()">Cancel</button>
+                        </div>
+                        <div class="progress-bar-bg">
+                            <div class="progress-bar-fill" id="progressBar"></div>
+                        </div>
+                        <div class="log-container" id="searchLog">
+                            <!-- Logs go here -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Jobs View -->
+            <div id="view-jobs" class="view-container">
+                <div class="content-scroll">
+                    <!-- Job Details Card -->
+                    <div class="card" id="detailsCard">
+                        <div class="card-header">
+                            <h2>
+                                <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                                </svg>
+                                Job Details
+                            </h2>
+                            <button class="btn btn-secondary" id="saveJobBtn" onclick="saveCurrentJob()" disabled title="Save this job">
+                                <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" id="saveJobIcon">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+                                </svg>
+                                <span id="saveJobText">Save Job</span>
+                            </button>
+                        </div>
+                        <div class="card-body">
+                            <div id="jobPlaceholder" class="placeholder-message">
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122" />
+                                </svg>
+                                <h3>Select a job</h3>
+                                <p>Click on a job from the list to view details</p>
+                            </div>
+                            
+                            <div id="detailsContent" style="display: none;">
+                                <div class="details-grid">
+                                    <div class="detail-item">
+                                        <label>Job Title</label>
+                                        <div class="value" id="detailTitle">-</div>
+                                    </div>
+                                    <div class="detail-item">
+                                        <label>Company</label>
+                                        <div class="value" id="detailCompany">-</div>
+                                    </div>
+                                    <div class="detail-item">
+                                        <label>Location</label>
+                                        <div class="value" id="detailLocation">-</div>
+                                    </div>
+                                    <div class="detail-item">
+                                        <label>Source</label>
+                                        <div class="value" id="detailSite">-</div>
+                                    </div>
+                                    <div class="detail-item">
+                                        <label>Job URL</label>
+                                        <div class="value" id="detailUrl">-</div>
+                                    </div>
+                                    <div class="detail-item">
+                                        <label>🚗 Drive Time</label>
+                                        <div class="value" id="detailDriveTime">-</div>
+                                    </div>
+                                    <div class="detail-item">
+                                        <label>🚇 Transit Time</label>
+                                        <div class="value" id="detailTransitTime">-</div>
+                                    </div>
+                                </div>
+                                
+                                <div class="language-section">
+                                    <span>Language:</span>
+                                    <div class="language-toggle">
+                                        <input type="radio" name="language" id="langEn" value="en" checked>
+                                        <label for="langEn">🇬🇧 EN</label>
+                                        <input type="radio" name="language" id="langDe" value="de">
+                                        <label for="langDe">🇩🇪 DE</label>
+                                    </div>
+                                </div>
+                                
+                                <div class="description-box" id="detailDescription">-</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Cover Letter Card -->
+                    <div class="card">
+                        <div class="card-header">
+                            <h2>
+                                <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                                </svg>
+                                Cover Letter
+                            </h2>
+                        </div>
+                        <div class="card-body">
+                            <div class="loading" id="loading">
+                                <div class="spinner"></div>
+                                <p>Generating your cover letter...</p>
+                                <p class="sub">This may take a moment</p>
+                            </div>
+                            
+                            <div id="outputSection">
+                                <div class="paper-container">
+                                    <div class="paper placeholder" id="outputBox">
+                                        Your cover letter will appear here...
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Sticky Actions Bar -->
+                <div class="actions-bar">
+                    <button class="btn btn-primary" id="generateBtn" onclick="generateCoverLetter()" disabled>
+                        <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                        </svg>
+                        Generate Cover Letter
+                    </button>
+                    <button class="btn btn-secondary" id="editBtn" onclick="showEditDialog()" disabled>
+                        <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                        </svg>
+                        Edit with AI
+                    </button>
+                    <button class="btn btn-secondary" id="undoBtn" onclick="undoEdit()" disabled>
+                        <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
+                        </svg>
+                        Undo
+                    </button>
+                    <button class="btn btn-success" id="saveBtn" onclick="saveCoverLetter()" disabled>
+                        <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
+                        </svg>
+                        Save as TXT
+                    </button>
+                    <button class="btn btn-pdf" id="pdfBtn" onclick="compilePdf()" disabled title="Compile to PDF using LaTeX">
+                        <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                        </svg>
+                        Save as PDF
+                    </button>
+                    <button class="btn btn-secondary" id="copyBtn" onclick="copyToClipboard()" disabled>
+                        <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                        </svg>
+                        Copy
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Saved Jobs View -->
+            <div id="view-saved" class="view-container">
+                <div class="content-scroll">
+                    <!-- Saved Job Details Card -->
+                    <div class="card" id="savedDetailsCard">
+                        <div class="card-header">
+                            <h2>
+                                <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+                                </svg>
+                                Saved Job Details
+                            </h2>
+                            <button class="btn btn-secondary" id="removeSavedJobBtn" onclick="removeCurrentSavedJob()" disabled style="color: var(--error);">
+                                <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                </svg>
+                                Remove
+                            </button>
+                        </div>
+                        <div class="card-body">
+                            <div id="savedJobPlaceholder" class="placeholder-message">
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+                                </svg>
+                                <h3>Select a saved job</h3>
+                                <p>Click on a job from the list to view details</p>
+                            </div>
+                            
+                            <div id="savedDetailsContent" style="display: none;">
+                                <div class="details-grid">
+                                    <div class="detail-item">
+                                        <label>Job Title</label>
+                                        <div class="value" id="savedDetailTitle">-</div>
+                                    </div>
+                                    <div class="detail-item">
+                                        <label>Company</label>
+                                        <div class="value" id="savedDetailCompany">-</div>
+                                    </div>
+                                    <div class="detail-item">
+                                        <label>Location</label>
+                                        <div class="value" id="savedDetailLocation">-</div>
+                                    </div>
+                                    <div class="detail-item">
+                                        <label>Source</label>
+                                        <div class="value" id="savedDetailSite">-</div>
+                                    </div>
+                                    <div class="detail-item">
+                                        <label>Job URL</label>
+                                        <div class="value" id="savedDetailUrl">-</div>
+                                    </div>
+                                    <div class="detail-item">
+                                        <label>🚗 Drive Time</label>
+                                        <div class="value" id="savedDetailDriveTime">-</div>
+                                    </div>
+                                    <div class="detail-item">
+                                        <label>🚇 Transit Time</label>
+                                        <div class="value" id="savedDetailTransitTime">-</div>
+                                    </div>
+                                    <div class="detail-item">
+                                        <label>Saved On</label>
+                                        <div class="value" id="savedDetailSavedAt">-</div>
+                                    </div>
+                                </div>
+                                
+                                <div class="language-section">
+                                    <span>Language:</span>
+                                    <div class="language-toggle">
+                                        <input type="radio" name="savedLanguage" id="savedLangEn" value="en" checked>
+                                        <label for="savedLangEn">🇬🇧 EN</label>
+                                        <input type="radio" name="savedLanguage" id="savedLangDe" value="de">
+                                        <label for="savedLangDe">🇩🇪 DE</label>
+                                    </div>
+                                </div>
+                                
+                                <div class="description-box" id="savedDetailDescription">-</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Cover Letter Card for Saved Jobs -->
+                    <div class="card">
+                        <div class="card-header">
+                            <h2>
+                                <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                                </svg>
+                                Cover Letter
+                            </h2>
+                        </div>
+                        <div class="card-body">
+                            <div class="loading" id="savedLoading">
+                                <div class="spinner"></div>
+                                <p>Generating your cover letter...</p>
+                                <p class="sub">This may take a moment</p>
+                            </div>
+                            
+                            <div id="savedOutputSection">
+                                <div class="paper-container">
+                                    <div class="paper placeholder" id="savedOutputBox">
+                                        Your cover letter will appear here...
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Sticky Actions Bar for Saved Jobs -->
+                <div class="actions-bar">
+                    <button class="btn btn-primary" id="savedGenerateBtn" onclick="generateSavedCoverLetter()" disabled>
+                        <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                        </svg>
+                        Generate Cover Letter
+                    </button>
+                    <button class="btn btn-secondary" id="savedEditBtn" onclick="showSavedEditDialog()" disabled>
+                        <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                        </svg>
+                        Edit with AI
+                    </button>
+                    <button class="btn btn-secondary" id="savedUndoBtn" onclick="undoSavedEdit()" disabled>
+                        <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
+                        </svg>
+                        Undo
+                    </button>
+                    <button class="btn btn-success" id="savedSaveBtn" onclick="saveSavedCoverLetter()" disabled>
+                        <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
+                        </svg>
+                        Save as TXT
+                    </button>
+                    <button class="btn btn-pdf" id="savedPdfBtn" onclick="compileSavedPdf()" disabled title="Compile to PDF using LaTeX">
+                        <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                        </svg>
+                        Save as PDF
+                    </button>
+                    <button class="btn btn-secondary" id="savedCopyBtn" onclick="copySavedToClipboard()" disabled>
+                        <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                        </svg>
+                        Copy
+                    </button>
+                </div>
+            </div>
+        </main>
+    </div>
+    
+    <!-- Edit Dialog Modal -->
+    <div class="modal-overlay" id="editModal" onclick="closeEditDialog(event)">
+        <div class="modal-content" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <h3>✏️ Edit Cover Letter with AI</h3>
+                <button class="modal-close" onclick="closeEditDialog()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p class="modal-hint">Enter your editing instructions below. The AI will revise the cover letter while keeping all context (your CV, job description, and previous versions).</p>
+                
+                <div class="quick-edits">
+                    <span class="quick-edits-label">Quick edits:</span>
+                    <button class="quick-edit-btn" onclick="applyQuickEdit('Make it shorter and more concise')">Shorter</button>
+                    <button class="quick-edit-btn" onclick="applyQuickEdit('Make it more enthusiastic and energetic')">More Enthusiastic</button>
+                    <button class="quick-edit-btn" onclick="applyQuickEdit('Make it more formal and professional')">More Formal</button>
+                    <button class="quick-edit-btn" onclick="applyQuickEdit('Emphasize technical skills more')">Technical Focus</button>
+                    <button class="quick-edit-btn" onclick="applyQuickEdit('Add a stronger opening hook')">Stronger Opening</button>
+                    <button class="quick-edit-btn" onclick="applyQuickEdit('Strengthen the closing paragraph')">Stronger Closing</button>
+                </div>
+                
+                <textarea id="editInstruction" placeholder="e.g., 'make it shorter', 'emphasize Python experience', 'add more enthusiasm', 'remove the second paragraph'"></textarea>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeEditDialog()">Cancel</button>
+                <button class="btn btn-primary" id="applyEditBtn" onclick="applyEdit()">
+                    <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                    </svg>
+                    Apply Edit
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Toast Container -->
+    <div class="toast-container" id="toastContainer"></div>
+    
+    <script>
+        // API version prefix
+        const API_BASE = '/api/v1';
+        
+        // Session storage keys
+        const STORAGE_KEYS = {
+            SELECTED_FILE: 'coverLetter_selectedFile',
+            SELECTED_JOB: 'coverLetter_selectedJob',
+            GENERATED_LETTER: 'coverLetter_generatedLetter',
+            LANGUAGE_PREFS: 'coverLetter_languagePrefs',
+            ACTIVE_TAB: 'jobSpy_activeTab'
+        };
+        
+        // Configure marked for safe rendering
+        marked.setOptions({
+            breaks: true,
+            gfm: true
+        });
+        
+        // Global State
+        let allJobs = [];
+        let filteredJobs = [];
+        let selectedJobIdx = null;
+        let focusedJobIndex = -1;
+        let languagePreferences = {};
+        let isLoadingJobs = false;
+        let currentSearchSession = null;
+        let eventSource = null;
+        
+        // Per-job cover letter storage: { jobIdx: { letter, conversation, editHistory } }
+        let coverLetterCache = {};
+        
+        // Current job's cover letter state (references into cache)
+        let generatedLetter = null;
+        let conversationHistory = null;
+        let editHistory = [];
+
+        // === TAB NAVIGATION ===
+        function switchTab(tabName) {
+            // Update buttons
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('active');
+                if (btn.dataset.tab === tabName) {
+                    btn.classList.add('active');
+                }
+            });
+            
+            // Update views
+            document.querySelectorAll('.view-container').forEach(view => {
+                view.classList.remove('active');
+            });
+            
+            // Show selected views
+            const sidebarView = document.getElementById(`sidebar-${tabName}`);
+            const mainView = document.getElementById(`view-${tabName}`);
+            
+            if (sidebarView) sidebarView.classList.add('active');
+            if (mainView) mainView.classList.add('active');
+            
+            // Load saved jobs when switching to saved tab
+            if (tabName === 'saved') {
+                loadSavedJobs();
+            }
+            
+            sessionStorage.setItem(STORAGE_KEYS.ACTIVE_TAB, tabName);
+        }
+
+        // === JOB SEARCH FUNCTIONS ===
+        
+        async function loadSearchConfig() {
+            try {
+                // Load sites
+                const sitesRes = await fetch(`${API_BASE}/search/sites`);
+                const sitesData = await sitesRes.json();
+                
+                const sitesContainer = document.getElementById('siteCheckboxes');
+                sitesContainer.innerHTML = sitesData.sites.map(site => `
+                    <label class="checkbox-item">
+                        <input type="checkbox" name="sites" value="${site.id}" checked>
+                        <span>${site.name}</span>
+                    </label>
+                `).join('');
+                
+                // Load config
+                const configRes = await fetch(`${API_BASE}/search/config`);
+                const config = await configRes.json();
+                
+                document.getElementById('searchQueries').value = (config.queries || []).join('\n');
+                document.getElementById('searchLocations').value = (config.locations || []).join('\n');
+                document.getElementById('resultsWanted').value = config.results_wanted || 70;
+                document.getElementById('hoursOld').value = config.hours_old || 168;
+                document.getElementById('distanceKm').value = config.distance_km || 25;
+                
+                // Set sites
+                if (config.sites) {
+                    document.querySelectorAll('input[name="sites"]').forEach(cb => {
+                        cb.checked = config.sites.includes(cb.value);
+                    });
+                }
+                
+            } catch (e) {
+                console.error('Failed to load search config:', e);
+                showToast('Failed to load search configuration', 'error');
+            }
+        }
+        
+        async function startSearch() {
+            const queries = document.getElementById('searchQueries').value.split('\n').filter(x => x.trim());
+            const locations = document.getElementById('searchLocations').value.split('\n').filter(x => x.trim());
+            const sites = Array.from(document.querySelectorAll('input[name="sites"]:checked')).map(cb => cb.value);
+            
+            if (queries.length === 0 || locations.length === 0) {
+                showToast('Please enter at least one query and location', 'error');
+                return;
+            }
+            
+            if (sites.length === 0) {
+                showToast('Please select at least one job site', 'error');
+                return;
+            }
+            
+            const config = {
+                queries,
+                locations,
+                sites,
+                results_wanted: parseInt(document.getElementById('resultsWanted').value),
+                hours_old: parseInt(document.getElementById('hoursOld').value),
+                distance_km: parseInt(document.getElementById('distanceKm').value)
+            };
+            
+            // UI Update
+            document.getElementById('startSearchBtn').disabled = true;
+            document.getElementById('progressContainer').classList.add('active');
+            document.getElementById('searchLog').innerHTML = '';
+            document.getElementById('progressBar').style.width = '0%';
+            document.getElementById('searchStatus').textContent = 'Running...';
+            document.getElementById('searchStatus').className = 'value text-primary';
+            
+            try {
+                const res = await fetch(`${API_BASE}/search/start`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(config)
+                });
+                
+                const data = await res.json();
+                if (data.error) throw new Error(data.error);
+                
+                currentSearchSession = data.session_id;
+                connectToEventStream(currentSearchSession);
+                
+            } catch (e) {
+                showToast('Failed to start search: ' + e.message, 'error');
+                document.getElementById('startSearchBtn').disabled = false;
+            }
+        }
+        
+        function connectToEventStream(sessionId) {
+            if (eventSource) eventSource.close();
+            
+            eventSource = new EventSource(`${API_BASE}/search/progress/${sessionId}`);
+            
+            eventSource.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                
+                if (data.type === 'heartbeat') return;
+                
+                logMessage(data);
+                
+                if (data.progress) {
+                    document.getElementById('progressBar').style.width = `${data.progress}%`;
+                }
+                
+                if (data.type === 'complete' || data.type === 'error' || data.type === 'cancelled') {
+                    eventSource.close();
+                    document.getElementById('startSearchBtn').disabled = false;
+                    document.getElementById('searchStatus').textContent = data.type === 'complete' ? 'Completed' : 'Failed';
+                    document.getElementById('progressBar').style.width = '100%';
+                    
+                    if (data.type === 'complete') {
+                        showToast('Search completed successfully!', 'success');
+                        // Refresh file list if we're on cover letter tab
+                        refreshFileList();
+                    }
+                }
+            };
+            
+            eventSource.onerror = () => {
+                eventSource.close();
+                document.getElementById('startSearchBtn').disabled = false;
+                logMessage({type: 'error', message: 'Connection lost to search server', timestamp: new Date().toISOString()});
+            };
+        }
+        
+        function cancelSearch() {
+            if (!currentSearchSession) return;
+            
+            fetch(`${API_BASE}/search/cancel/${currentSearchSession}`, {method: 'POST'})
+                .then(() => {
+                    if (eventSource) eventSource.close();
+                    document.getElementById('startSearchBtn').disabled = false;
+                    document.getElementById('searchStatus').textContent = 'Cancelled';
+                    logMessage({type: 'warning', message: 'Search cancelled by user', timestamp: new Date().toISOString()});
+                });
+        }
+        
+        function logMessage(data) {
+            const logContainer = document.getElementById('searchLog');
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            
+            const time = new Date(data.timestamp).toLocaleTimeString();
+            
+            entry.innerHTML = `
+                <span class="log-time">[${time}]</span>
+                <span class="log-msg ${data.type}">${escapeHtml(data.message)}</span>
+            `;
+            
+            logContainer.appendChild(entry);
+            logContainer.scrollTop = logContainer.scrollHeight;
+            
+            // Update status text
+            if (data.type !== 'result') {
+                document.getElementById('progressStatus').textContent = data.message;
+            }
+        }
+        
+        async function refreshFileList() {
+            // Reload the page to refresh the file list from server (simplest approach)
+            // In a real SPA we'd fetch the list via API and update the DOM
+            // For now, let's just reload the dropdown options if possible
+            // But since the template renders them, a reload is easiest or we add an API endpoint for files
+            // Let's add a simple reload for now
+            // location.reload(); 
+            // Better: fetch files via API (we need to add that endpoint to main.py or just reload)
+            // We'll just show a toast saying "Refresh page to see new files"
+            showToast('Refresh page to see new job report', 'info');
+        }
+
+        // === COVER LETTER FUNCTIONS (Existing) ===
+        
+        // Load persisted state on startup
+        function loadPersistedState() {
+            try {
+                const savedLanguagePrefs = localStorage.getItem(STORAGE_KEYS.LANGUAGE_PREFS);
+                if (savedLanguagePrefs) {
+                    languagePreferences = JSON.parse(savedLanguagePrefs);
+                }
+                
+                // Load the entire cover letter cache
+                const savedCache = sessionStorage.getItem(STORAGE_KEYS.GENERATED_LETTER);
+                if (savedCache) {
+                    coverLetterCache = JSON.parse(savedCache);
+                }
+                
+                const savedFile = sessionStorage.getItem(STORAGE_KEYS.SELECTED_FILE);
+                if (savedFile) {
+                    const csvSelect = document.getElementById('csvSelect');
+                    csvSelect.value = savedFile;
+                    loadJobs().then(() => {
+                        const savedJobIdx = sessionStorage.getItem(STORAGE_KEYS.SELECTED_JOB);
+                        if (savedJobIdx !== null) {
+                            const idx = parseInt(savedJobIdx, 10);
+                            const jobItem = document.querySelector(`.job-item[data-idx="${idx}"]`);
+                            if (jobItem) {
+                                selectJob(idx, jobItem);
+                            }
+                        }
+                    });
+                }
+                
+                // Restore active tab
+                const activeTab = sessionStorage.getItem(STORAGE_KEYS.ACTIVE_TAB) || 'search';
+                switchTab(activeTab);
+                
+            } catch (e) {
+                console.warn('Failed to load persisted state:', e);
+            }
+        }
+        
+        // Save state to storage
+        function saveState() {
+            try {
+                const csvFile = document.getElementById('csvSelect').value;
+                if (csvFile) {
+                    sessionStorage.setItem(STORAGE_KEYS.SELECTED_FILE, csvFile);
+                }
+                if (selectedJobIdx !== null) {
+                    sessionStorage.setItem(STORAGE_KEYS.SELECTED_JOB, selectedJobIdx.toString());
+                }
+                // Save the entire cover letter cache
+                if (Object.keys(coverLetterCache).length > 0) {
+                    sessionStorage.setItem(STORAGE_KEYS.GENERATED_LETTER, JSON.stringify(coverLetterCache));
+                }
+                localStorage.setItem(STORAGE_KEYS.LANGUAGE_PREFS, JSON.stringify(languagePreferences));
+            } catch (e) {
+                console.warn('Failed to save state:', e);
+            }
+        }
+        
+        // Save current job's cover letter state to cache
+        function saveCoverLetterToCache() {
+            if (selectedJobIdx !== null && generatedLetter) {
+                coverLetterCache[selectedJobIdx] = {
+                    letter: generatedLetter,
+                    conversation: conversationHistory,
+                    editHistory: [...editHistory]
+                };
+            }
+        }
+        
+        // Load cover letter state from cache for a job
+        function loadCoverLetterFromCache(jobIdx) {
+            const cached = coverLetterCache[jobIdx];
+            if (cached) {
+                generatedLetter = cached.letter;
+                conversationHistory = cached.conversation;
+                editHistory = [...cached.editHistory];
+                return true;
+            }
+            // Clear state if no cache exists
+            generatedLetter = null;
+            conversationHistory = null;
+            editHistory = [];
+            return false;
+        }
+
+        document.querySelectorAll('input[name="language"]').forEach(input => {
+            input.addEventListener('change', (event) => {
+                if (selectedJobIdx !== null) {
+                    languagePreferences[selectedJobIdx] = event.currentTarget.value;
+                    saveState();
+                }
+            });
+        });
+        
+        // Keyboard navigation
+        document.getElementById('jobList').addEventListener('keydown', handleKeyNavigation);
+        document.addEventListener('keydown', handleGlobalKeyboard);
+        
+        function handleKeyNavigation(e) {
+            if (filteredJobs.length === 0) return;
+            
+            switch (e.key) {
+                case 'ArrowDown':
+                    e.preventDefault();
+                    focusedJobIndex = Math.min(focusedJobIndex + 1, filteredJobs.length - 1);
+                    updateFocusedJob();
+                    break;
+                case 'ArrowUp':
+                    e.preventDefault();
+                    focusedJobIndex = Math.max(focusedJobIndex - 1, 0);
+                    updateFocusedJob();
+                    break;
+                case 'Enter':
+                    e.preventDefault();
+                    if (focusedJobIndex >= 0 && focusedJobIndex < filteredJobs.length) {
+                        const job = filteredJobs[focusedJobIndex];
+                        const element = document.querySelector(`.job-item[data-idx="${job.originalIdx}"]`);
+                        selectJob(job.originalIdx, element);
+                    }
+                    break;
+                case 'Home':
+                    e.preventDefault();
+                    focusedJobIndex = 0;
+                    updateFocusedJob();
+                    break;
+                case 'End':
+                    e.preventDefault();
+                    focusedJobIndex = filteredJobs.length - 1;
+                    updateFocusedJob();
+                    break;
+            }
+        }
+        
+        function handleGlobalKeyboard(e) {
+            // Don't trigger shortcuts when typing in inputs
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+            
+            if (e.key === 'g' || e.key === 'G') {
+                if (selectedJobIdx !== null && !document.getElementById('generateBtn').disabled) {
+                    generateCoverLetter();
+                }
+            }
+        }
+        
+        function updateFocusedJob() {
+            document.querySelectorAll('.job-item').forEach(el => el.classList.remove('focused'));
+            
+            if (focusedJobIndex >= 0 && focusedJobIndex < filteredJobs.length) {
+                const job = filteredJobs[focusedJobIndex];
+                const element = document.querySelector(`.job-item[data-idx="${job.originalIdx}"]`);
+                if (element) {
+                    element.classList.add('focused');
+                    element.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+                }
+            }
+        }
+        
+        // Track current loaded file
+        let currentLoadedFile = null;
+        
+        async function loadJobs() {
+            const csvFile = document.getElementById('csvSelect').value;
+            if (!csvFile) {
+                document.getElementById('jobList').innerHTML = `
+                    <div class="empty-state">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                        <p>Select a CSV file to load jobs</p>
+                    </div>`;
+                document.getElementById('jobCount').textContent = 'No jobs loaded';
+                return;
+            }
+            
+            // Clear cover letter cache if switching to a different file
+            if (currentLoadedFile && currentLoadedFile !== csvFile) {
+                coverLetterCache = {};
+                generatedLetter = null;
+                conversationHistory = null;
+                editHistory = [];
+                selectedJobIdx = null;
+                updateCoverLetterUI(false);
+            }
+            currentLoadedFile = csvFile;
+            
+            // Show loading state
+            isLoadingJobs = true;
+            document.getElementById('jobList').innerHTML = `
+                <div class="job-list-loading">
+                    <div class="spinner"></div>
+                    <p>Loading jobs...</p>
+                </div>`;
+            document.getElementById('jobCount').textContent = 'Loading...';
+            
+            try {
+                const response = await fetch(`${API_BASE}/jobs?file=${encodeURIComponent(csvFile)}`);
+                const data = await response.json();
+                
+                if (!response.ok) {
+                    throw new Error(data.error || 'Failed to load jobs');
+                }
+                
+                allJobs = data.jobs;
+                filteredJobs = [...allJobs];
+                focusedJobIndex = -1;
+                renderJobs(filteredJobs);
+                saveState();
+                showToast(`Loaded ${allJobs.length} jobs`, 'info');
+            } catch (error) {
+                document.getElementById('jobList').innerHTML = `
+                    <div class="empty-state">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                        </svg>
+                        <p>Error loading jobs</p>
+                    </div>`;
+                document.getElementById('jobCount').textContent = 'Error';
+                showToast('Failed to load jobs: ' + error.message, 'error');
+            } finally {
+                isLoadingJobs = false;
+            }
+        }
+        
+        function renderJobs(jobs) {
+            const container = document.getElementById('jobList');
+            if (jobs.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <p>No matching jobs found</p>
+                    </div>`;
+                document.getElementById('jobCount').textContent = '';
+                return;
+            }
+            
+            container.innerHTML = jobs.map((job, index) => {
+                const isGerman = detectGerman(job.description || '');
+                const isFocused = index === focusedJobIndex;
+                const driveTime = job.drive_minutes > 0 ? formatMinutes(job.drive_minutes) : null;
+                const transitTime = job.transit_minutes > 0 ? formatMinutes(job.transit_minutes) : null;
+                const hasCoverLetter = coverLetterCache[job.originalIdx] !== undefined;
+                return `
+                <div class="job-item ${selectedJobIdx === job.originalIdx ? 'selected' : ''} ${isFocused ? 'focused' : ''}" 
+                     data-idx="${job.originalIdx}"
+                     onclick="selectJob(${job.originalIdx}, this)">
+                    <h3>${hasCoverLetter ? '✉️ ' : ''}${escapeHtml(job.title || 'N/A')}</h3>
+                    <p class="company">${escapeHtml(job.company || 'N/A')}</p>
+                    <div class="job-meta">
+                        <span class="badge badge-location">📍 ${escapeHtml(job.location || 'N/A')}</span>
+                        ${job.date_posted ? `<span class="badge badge-date">📅 ${escapeHtml(job.date_posted)}</span>` : ''}
+                        ${driveTime ? `<span class="badge badge-drive">🚗 ${driveTime}</span>` : ''}
+                        ${transitTime ? `<span class="badge badge-transit">🚇 ${transitTime}</span>` : ''}
+                        <span class="badge badge-lang">${isGerman ? '🇩🇪 DE' : '🇬🇧 EN'}</span>
+                    </div>
+                </div>
+            `}).join('');
+            
+            // Count jobs with cover letters
+            const withLetters = jobs.filter(j => coverLetterCache[j.originalIdx]).length;
+            const countText = withLetters > 0 
+                ? `${jobs.length} job${jobs.length !== 1 ? 's' : ''} (${withLetters} with cover letter)`
+                : `${jobs.length} job${jobs.length !== 1 ? 's' : ''}`;
+            document.getElementById('jobCount').textContent = countText;
+        }
+        
+        function filterJobs() {
+            const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+            filteredJobs = allJobs.filter(job => 
+                (job.title || '').toLowerCase().includes(searchTerm) ||
+                (job.company || '').toLowerCase().includes(searchTerm) ||
+                (job.location || '').toLowerCase().includes(searchTerm)
+            );
+            focusedJobIndex = filteredJobs.length > 0 ? 0 : -1;
+            renderJobs(filteredJobs);
+        }
+        
+        function selectJob(idx, element) {
+            // Save current job's cover letter before switching
+            saveCoverLetterToCache();
+            
+            selectedJobIdx = idx;
+            const job = allJobs.find(j => j.originalIdx === idx);
+            
+            if (!job) return;
+            
+            // Update focused index in filtered list
+            focusedJobIndex = filteredJobs.findIndex(j => j.originalIdx === idx);
+            
+            // Update sidebar selection
+            document.querySelectorAll('.job-item').forEach(el => {
+                el.classList.remove('selected');
+                el.classList.remove('focused');
+            });
+            if (element) {
+                element.classList.add('selected');
+                element.classList.add('focused');
+            }
+            
+            // Show details
+            document.getElementById('jobPlaceholder').style.display = 'none';
+            document.getElementById('detailsContent').style.display = 'block';
+            
+            document.getElementById('detailTitle').textContent = job.title || '-';
+            document.getElementById('detailCompany').textContent = job.company || '-';
+            document.getElementById('detailLocation').textContent = job.location || '-';
+            document.getElementById('detailSite').textContent = job.site || '-';
+            
+            // Display job URL
+            const urlElement = document.getElementById('detailUrl');
+            if (job.job_url) {
+                urlElement.innerHTML = `<a href="${escapeHtml(job.job_url)}" target="_blank" rel="noopener noreferrer">Open Job Posting ↗</a>`;
+            } else {
+                urlElement.textContent = '-';
+            }
+            
+            // Display travel times
+            const driveTimeEl = document.getElementById('detailDriveTime');
+            const transitTimeEl = document.getElementById('detailTransitTime');
+            
+            if (job.drive_minutes && job.drive_minutes > 0) {
+                const hours = Math.floor(job.drive_minutes / 60);
+                const mins = job.drive_minutes % 60;
+                driveTimeEl.textContent = hours > 0 ? `${hours}h ${mins}min` : `${mins} min`;
+                driveTimeEl.style.color = job.drive_minutes <= 30 ? 'var(--success)' : (job.drive_minutes <= 60 ? 'var(--warning)' : 'var(--error)');
+            } else {
+                driveTimeEl.textContent = '-';
+                driveTimeEl.style.color = '';
+            }
+            
+            if (job.transit_minutes && job.transit_minutes > 0) {
+                const hours = Math.floor(job.transit_minutes / 60);
+                const mins = job.transit_minutes % 60;
+                transitTimeEl.textContent = hours > 0 ? `${hours}h ${mins}min` : `${mins} min`;
+                transitTimeEl.style.color = job.transit_minutes <= 45 ? 'var(--success)' : (job.transit_minutes <= 90 ? 'var(--warning)' : 'var(--error)');
+            } else {
+                transitTimeEl.textContent = '-';
+                transitTimeEl.style.color = '';
+            }
+            
+            // Render description as Markdown with XSS protection
+            const rawHtml = marked.parse(job.description || 'No description available');
+            const cleanHtml = DOMPurify.sanitize(rawHtml);
+            document.getElementById('detailDescription').innerHTML = cleanHtml;
+            
+            // Determine language preference (cached overrides auto detection)
+            const cachedLanguage = languagePreferences[idx];
+            const detectedLanguage = detectGerman(job.description || '') ? 'de' : 'en';
+            const languageToUse = cachedLanguage || detectedLanguage;
+            languagePreferences[idx] = languageToUse;
+            document.getElementById(languageToUse === 'de' ? 'langDe' : 'langEn').checked = true;
+            
+            // Load cached cover letter for this job (if any)
+            const hasCachedLetter = loadCoverLetterFromCache(idx);
+            updateCoverLetterUI(hasCachedLetter);
+            
+            document.getElementById('generateBtn').disabled = false;
+            updateSaveJobButton();
+            saveState();
+        }
+        
+        // Update cover letter UI based on whether there's a cached letter
+        function updateCoverLetterUI(hasLetter) {
+            const outputBox = document.getElementById('outputBox');
+            
+            if (hasLetter && generatedLetter) {
+                outputBox.textContent = generatedLetter;
+                outputBox.classList.remove('placeholder');
+                document.getElementById('saveBtn').disabled = false;
+                document.getElementById('pdfBtn').disabled = false;
+                document.getElementById('copyBtn').disabled = false;
+                document.getElementById('editBtn').disabled = false;
+            } else {
+                outputBox.textContent = 'Your cover letter will appear here...';
+                outputBox.classList.add('placeholder');
+                document.getElementById('saveBtn').disabled = true;
+                document.getElementById('pdfBtn').disabled = true;
+                document.getElementById('copyBtn').disabled = true;
+                document.getElementById('editBtn').disabled = true;
+            }
+            updateUndoButton();
+        }
+        
+        function formatMinutes(minutes) {
+            if (!minutes || minutes <= 0) return null;
+            const hours = Math.floor(minutes / 60);
+            const mins = minutes % 60;
+            return hours > 0 ? `${hours}h ${mins}m` : `${mins}m`;
+        }
+        
+        function detectGerman(text) {
+            const germanWords = ['und', 'die', 'der', 'das', 'ist', 'für', 'mit', 'wir', 'sie', 'sind', 
+                                'werden', 'haben', 'ihre', 'unser', 'aufgaben', 'anforderungen', 'bewerbung'];
+            const textLower = text.toLowerCase();
+            const count = germanWords.filter(w => textLower.includes(` ${w} `)).length;
+            return count > 3;
+        }
+        
+        async function generateCoverLetter() {
+            if (selectedJobIdx === null) {
+                showToast('Please select a job first', 'error');
+                return;
+            }
+            
+            const language = languagePreferences[selectedJobIdx] || document.querySelector('input[name="language"]:checked').value;
+            const csvFile = document.getElementById('csvSelect').value;
+            
+            document.getElementById('loading').classList.add('active');
+            document.getElementById('outputSection').style.display = 'none';
+            document.getElementById('generateBtn').disabled = true;
+            
+            try {
+                const response = await fetch(`${API_BASE}/generate`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        file: csvFile,
+                        job_idx: selectedJobIdx,
+                        language: language
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (!response.ok || data.error) {
+                    throw new Error(data.error || 'Failed to generate cover letter');
+                }
+                
+                generatedLetter = data.cover_letter;
+                conversationHistory = data.conversation;
+                editHistory = [generatedLetter];  // Reset edit history
+                
+                // Save to cache immediately
+                saveCoverLetterToCache();
+                
+                const outputBox = document.getElementById('outputBox');
+                outputBox.textContent = generatedLetter;
+                outputBox.classList.remove('placeholder');
+                
+                document.getElementById('saveBtn').disabled = false;
+                document.getElementById('pdfBtn').disabled = false;
+                document.getElementById('copyBtn').disabled = false;
+                document.getElementById('editBtn').disabled = false;
+                updateUndoButton();
+                saveState();
+                
+                // Re-render job list to show cover letter indicator
+                renderJobs(filteredJobs);
+                
+                showToast('Cover letter generated successfully!', 'success');
+                
+            } catch (error) {
+                showToast('Failed to generate: ' + error.message, 'error');
+            } finally {
+                document.getElementById('loading').classList.remove('active');
+                document.getElementById('outputSection').style.display = 'block';
+                document.getElementById('generateBtn').disabled = false;
+            }
+        }
+        
+        async function saveCoverLetter() {
+            if (!generatedLetter) return;
+            
+            const job = allJobs.find(j => j.originalIdx === selectedJobIdx);
+            
+            try {
+                const response = await fetch(`${API_BASE}/save`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        cover_letter: generatedLetter,
+                        company: job?.company || 'unknown',
+                        title: job?.title || 'unknown',
+                        job_url: job?.job_url || ''
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (!response.ok || data.error) {
+                    throw new Error(data.error || 'Failed to save cover letter');
+                }
+                
+                showToast(`Saved to: ${data.filepath}`, 'success');
+                
+            } catch (error) {
+                showToast('Failed to save: ' + error.message, 'error');
+            }
+        }
+        
+        async function compilePdf() {
+            if (!generatedLetter) return;
+            
+            const job = allJobs.find(j => j.originalIdx === selectedJobIdx);
+            const language = languagePreferences[selectedJobIdx] || document.querySelector('input[name="language"]:checked').value;
+            
+            const pdfBtn = document.getElementById('pdfBtn');
+            const originalText = pdfBtn.innerHTML;
+            pdfBtn.disabled = true;
+            pdfBtn.innerHTML = `
+                <svg class="spinner-small" width="16" height="16" viewBox="0 0 24 24">
+                    <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" fill="none" stroke-dasharray="31.4 31.4" transform="rotate(-90 12 12)">
+                        <animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur="1s" repeatCount="indefinite"/>
+                    </circle>
+                </svg>
+                Compiling...
+            `;
+            
+            try {
+                const response = await fetch(`${API_BASE}/compile-pdf`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        cover_letter: generatedLetter,
+                        company: job?.company || 'unknown',
+                        title: job?.title || 'unknown',
+                        language: language
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (!response.ok || data.error) {
+                    throw new Error(data.error || 'Failed to compile PDF');
+                }
+                
+                // Download the PDF
+                const pdfBlob = base64ToBlob(data.pdf_base64, 'application/pdf');
+                const url = URL.createObjectURL(pdfBlob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = data.filename;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                
+                showToast(`PDF saved to: ${data.filepath}`, 'success');
+                
+            } catch (error) {
+                showToast('Failed to compile PDF: ' + error.message, 'error');
+            } finally {
+                pdfBtn.disabled = false;
+                pdfBtn.innerHTML = originalText;
+            }
+        }
+        
+        function base64ToBlob(base64, mimeType) {
+            const byteCharacters = atob(base64);
+            const byteNumbers = new Array(byteCharacters.length);
+            for (let i = 0; i < byteCharacters.length; i++) {
+                byteNumbers[i] = byteCharacters.charCodeAt(i);
+            }
+            const byteArray = new Uint8Array(byteNumbers);
+            return new Blob([byteArray], { type: mimeType });
+        }
+        
+        async function checkLatexAvailability() {
+            try {
+                const response = await fetch(`${API_BASE}/check-latex`);
+                const data = await response.json();
+                
+                const pdfBtn = document.getElementById('pdfBtn');
+                
+                if (!data.available) {
+                    pdfBtn.classList.add('unavailable');
+                    let tooltip = 'PDF generation unavailable: ';
+                    const issues = [];
+                    if (!data.pdflatex_installed) issues.push('pdflatex not installed');
+                    if (!data.signature_exists) issues.push('Unterschrift.pdf missing');
+                    if (!data.template_exists) issues.push('LaTeX template missing');
+                    pdfBtn.title = tooltip + issues.join(', ');
+                }
+            } catch (e) {
+                console.warn('Failed to check LaTeX availability:', e);
+            }
+        }
+        
+        function copyToClipboard() {
+            if (!generatedLetter) return;
+            
+            navigator.clipboard.writeText(generatedLetter).then(() => {
+                showToast('Copied to clipboard!', 'success');
+            }).catch(err => {
+                showToast('Failed to copy: ' + err.message, 'error');
+            });
+        }
+        
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            
+            const icons = {
+                success: '✓',
+                error: '✕',
+                info: 'ℹ'
+            };
+            
+            toast.innerHTML = `<span>${icons[type] || icons.info}</span> ${escapeHtml(message)}`;
+            container.appendChild(toast);
+            
+            setTimeout(() => {
+                toast.style.animation = 'slideOut 0.3s ease forwards';
+                setTimeout(() => toast.remove(), 300);
+            }, 4000);
+        }
+        
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+        
+        // === SAVED JOBS FUNCTIONALITY ===
+        
+        let allSavedJobs = [];
+        let filteredSavedJobs = [];
+        let selectedSavedJobId = null;
+        let focusedSavedJobIndex = -1;
+        let savedJobsUrls = new Set(); // For quick lookup
+        
+        async function loadSavedJobs() {
+            try {
+                const response = await fetch(`${API_BASE}/saved-jobs`);
+                const data = await response.json();
+                
+                if (!response.ok) {
+                    throw new Error(data.error || 'Failed to load saved jobs');
+                }
+                
+                allSavedJobs = data.jobs || [];
+                filteredSavedJobs = [...allSavedJobs];
+                savedJobsUrls = new Set(allSavedJobs.map(j => j.job_url).filter(Boolean));
+                focusedSavedJobIndex = -1;
+                renderSavedJobs(filteredSavedJobs);
+                
+                // Update save button state if a job is currently selected in cover letter view
+                updateSaveJobButton();
+                
+            } catch (error) {
+                console.error('Failed to load saved jobs:', error);
+                showToast('Failed to load saved jobs', 'error');
+            }
+        }
+        
+        function renderSavedJobs(jobs) {
+            const container = document.getElementById('savedJobList');
+            
+            if (jobs.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+                        </svg>
+                        <p>No saved jobs yet</p>
+                        <p style="font-size: 11px; margin-top: 8px;">Click the ❤️ button on a job to save it</p>
+                    </div>`;
+                document.getElementById('savedJobCount').textContent = 'No saved jobs';
+                return;
+            }
+            
+            container.innerHTML = jobs.map((job, index) => {
+                const isGerman = detectGerman(job.description || '');
+                const isFocused = index === focusedSavedJobIndex;
+                const driveTime = job.drive_minutes > 0 ? formatMinutes(job.drive_minutes) : null;
+                const transitTime = job.transit_minutes > 0 ? formatMinutes(job.transit_minutes) : null;
+                const savedDate = job.saved_at ? new Date(job.saved_at).toLocaleDateString() : '';
+                const hasCoverLetter = savedCoverLetterCache[job.id] !== undefined;
+                
+                return `
+                <div class="job-item ${selectedSavedJobId === job.id ? 'selected' : ''} ${isFocused ? 'focused' : ''}" 
+                     data-id="${escapeHtml(job.id)}"
+                     onclick="selectSavedJob('${escapeHtml(job.id)}', this)">
+                    <h3>${hasCoverLetter ? '✉️ ' : '❤️ '}${escapeHtml(job.title || 'N/A')}</h3>
+                    <p class="company">${escapeHtml(job.company || 'N/A')}</p>
+                    <div class="job-meta">
+                        <span class="badge badge-location">📍 ${escapeHtml(job.location || 'N/A')}</span>
+                        ${savedDate ? `<span class="badge badge-date">💾 ${savedDate}</span>` : ''}
+                        ${driveTime ? `<span class="badge badge-drive">🚗 ${driveTime}</span>` : ''}
+                        ${transitTime ? `<span class="badge badge-transit">🚇 ${transitTime}</span>` : ''}
+                        <span class="badge badge-lang">${isGerman ? '🇩🇪 DE' : '🇬🇧 EN'}</span>
+                    </div>
+                </div>
+            `}).join('');
+            
+            // Count jobs with cover letters
+            const withLetters = jobs.filter(j => savedCoverLetterCache[j.id]).length;
+            const countText = withLetters > 0 
+                ? `${jobs.length} saved job${jobs.length !== 1 ? 's' : ''} (${withLetters} with cover letter)`
+                : `${jobs.length} saved job${jobs.length !== 1 ? 's' : ''}`;
+            document.getElementById('savedJobCount').textContent = countText;
+        }
+        
+        function filterSavedJobs() {
+            const searchTerm = document.getElementById('savedSearchInput').value.toLowerCase();
+            filteredSavedJobs = allSavedJobs.filter(job => 
+                (job.title || '').toLowerCase().includes(searchTerm) ||
+                (job.company || '').toLowerCase().includes(searchTerm) ||
+                (job.location || '').toLowerCase().includes(searchTerm)
+            );
+            focusedSavedJobIndex = filteredSavedJobs.length > 0 ? 0 : -1;
+            renderSavedJobs(filteredSavedJobs);
+        }
+        
+        function selectSavedJob(jobId, element) {
+            // Save current job's cover letter before switching
+            saveSavedCoverLetterToCache();
+            
+            selectedSavedJobId = jobId;
+            const job = allSavedJobs.find(j => j.id === jobId);
+            
+            if (!job) return;
+            
+            // Update focused index
+            focusedSavedJobIndex = filteredSavedJobs.findIndex(j => j.id === jobId);
+            
+            // Update sidebar selection
+            document.querySelectorAll('#savedJobList .job-item').forEach(el => {
+                el.classList.remove('selected');
+                el.classList.remove('focused');
+            });
+            if (element) {
+                element.classList.add('selected');
+                element.classList.add('focused');
+            }
+            
+            // Show details
+            document.getElementById('savedJobPlaceholder').style.display = 'none';
+            document.getElementById('savedDetailsContent').style.display = 'block';
+            
+            document.getElementById('savedDetailTitle').textContent = job.title || '-';
+            document.getElementById('savedDetailCompany').textContent = job.company || '-';
+            document.getElementById('savedDetailLocation').textContent = job.location || '-';
+            document.getElementById('savedDetailSite').textContent = job.site || '-';
+            
+            // Display job URL
+            const urlElement = document.getElementById('savedDetailUrl');
+            if (job.job_url) {
+                urlElement.innerHTML = `<a href="${escapeHtml(job.job_url)}" target="_blank" rel="noopener noreferrer">Open Job Posting ↗</a>`;
+            } else {
+                urlElement.textContent = '-';
+            }
+            
+            // Display travel times
+            const driveTimeEl = document.getElementById('savedDetailDriveTime');
+            const transitTimeEl = document.getElementById('savedDetailTransitTime');
+            
+            if (job.drive_minutes && job.drive_minutes > 0) {
+                const hours = Math.floor(job.drive_minutes / 60);
+                const mins = job.drive_minutes % 60;
+                driveTimeEl.textContent = hours > 0 ? `${hours}h ${mins}min` : `${mins} min`;
+                driveTimeEl.style.color = job.drive_minutes <= 30 ? 'var(--success)' : (job.drive_minutes <= 60 ? 'var(--warning)' : 'var(--error)');
+            } else {
+                driveTimeEl.textContent = '-';
+                driveTimeEl.style.color = '';
+            }
+            
+            if (job.transit_minutes && job.transit_minutes > 0) {
+                const hours = Math.floor(job.transit_minutes / 60);
+                const mins = job.transit_minutes % 60;
+                transitTimeEl.textContent = hours > 0 ? `${hours}h ${mins}min` : `${mins} min`;
+                transitTimeEl.style.color = job.transit_minutes <= 45 ? 'var(--success)' : (job.transit_minutes <= 90 ? 'var(--warning)' : 'var(--error)');
+            } else {
+                transitTimeEl.textContent = '-';
+                transitTimeEl.style.color = '';
+            }
+            
+            // Saved date
+            if (job.saved_at) {
+                const savedDate = new Date(job.saved_at);
+                document.getElementById('savedDetailSavedAt').textContent = savedDate.toLocaleString();
+            } else {
+                document.getElementById('savedDetailSavedAt').textContent = '-';
+            }
+            
+            // Render description as Markdown
+            const rawHtml = marked.parse(job.description || 'No description available');
+            const cleanHtml = DOMPurify.sanitize(rawHtml);
+            document.getElementById('savedDetailDescription').innerHTML = cleanHtml;
+            
+            // Language preference
+            const cachedLanguage = savedLanguagePreferences[jobId];
+            const detectedLanguage = detectGerman(job.description || '') ? 'de' : 'en';
+            const languageToUse = cachedLanguage || detectedLanguage;
+            savedLanguagePreferences[jobId] = languageToUse;
+            document.getElementById(languageToUse === 'de' ? 'savedLangDe' : 'savedLangEn').checked = true;
+            
+            // Load cached cover letter for this job (if any)
+            const hasCachedLetter = loadSavedCoverLetterFromCache(jobId);
+            updateSavedCoverLetterUI(hasCachedLetter);
+            
+            // Enable action buttons
+            document.getElementById('savedGenerateBtn').disabled = false;
+            document.getElementById('removeSavedJobBtn').disabled = false;
+        }
+        
+        async function saveCurrentJob() {
+            if (selectedJobIdx === null) {
+                showToast('Please select a job first', 'error');
+                return;
+            }
+            
+            const job = allJobs.find(j => j.originalIdx === selectedJobIdx);
+            if (!job) return;
+            
+            // Check if already saved
+            if (savedJobsUrls.has(job.job_url)) {
+                showToast('Job already saved!', 'info');
+                return;
+            }
+            
+            const csvFile = document.getElementById('csvSelect').value;
+            
+            try {
+                const response = await fetch(`${API_BASE}/saved-jobs`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        title: job.title,
+                        company: job.company,
+                        location: job.location,
+                        job_url: job.job_url,
+                        description: job.description,
+                        site: job.site,
+                        date_posted: job.date_posted,
+                        drive_minutes: job.drive_minutes,
+                        transit_minutes: job.transit_minutes,
+                        source_file: csvFile
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (response.status === 409) {
+                    showToast('Job already saved!', 'info');
+                    return;
+                }
+                
+                if (!response.ok) {
+                    throw new Error(data.error || 'Failed to save job');
+                }
+                
+                // Update local cache
+                savedJobsUrls.add(job.job_url);
+                allSavedJobs.unshift(data.job);
+                
+                // Update UI
+                updateSaveJobButton();
+                showToast('Job saved! ❤️', 'success');
+                
+            } catch (error) {
+                showToast('Failed to save job: ' + error.message, 'error');
+            }
+        }
+        
+        async function removeCurrentSavedJob() {
+            if (!selectedSavedJobId) {
+                showToast('Please select a saved job first', 'error');
+                return;
+            }
+            
+            const job = allSavedJobs.find(j => j.id === selectedSavedJobId);
+            if (!job) return;
+            
+            try {
+                const response = await fetch(`${API_BASE}/saved-jobs/${encodeURIComponent(selectedSavedJobId)}`, {
+                    method: 'DELETE'
+                });
+                
+                const data = await response.json();
+                
+                if (!response.ok) {
+                    throw new Error(data.error || 'Failed to remove job');
+                }
+                
+                // Update local cache
+                savedJobsUrls.delete(job.job_url);
+                allSavedJobs = allSavedJobs.filter(j => j.id !== selectedSavedJobId);
+                filteredSavedJobs = filteredSavedJobs.filter(j => j.id !== selectedSavedJobId);
+                
+                // Clear selection and reset UI
+                selectedSavedJobId = null;
+                document.getElementById('savedJobPlaceholder').style.display = 'block';
+                document.getElementById('savedDetailsContent').style.display = 'none';
+                document.getElementById('removeSavedJobBtn').disabled = true;
+                document.getElementById('savedGenerateBtn').disabled = true;
+                updateSavedCoverLetterUI(false);
+                
+                // Re-render
+                renderSavedJobs(filteredSavedJobs);
+                updateSaveJobButton();
+                
+                showToast('Job removed from saved', 'success');
+                
+            } catch (error) {
+                showToast('Failed to remove job: ' + error.message, 'error');
+            }
+        }
+        
+        function updateSaveJobButton() {
+            const saveBtn = document.getElementById('saveJobBtn');
+            const saveIcon = document.getElementById('saveJobIcon');
+            const saveText = document.getElementById('saveJobText');
+            
+            if (selectedJobIdx === null) {
+                saveBtn.disabled = true;
+                saveText.textContent = 'Save Job';
+                saveIcon.setAttribute('fill', 'none');
+                return;
+            }
+            
+            const job = allJobs.find(j => j.originalIdx === selectedJobIdx);
+            const isSaved = job && savedJobsUrls.has(job.job_url);
+            
+            saveBtn.disabled = false;
+            
+            if (isSaved) {
+                saveText.textContent = 'Saved ❤️';
+                saveIcon.setAttribute('fill', 'currentColor');
+                saveBtn.style.color = 'var(--error)';
+            } else {
+                saveText.textContent = 'Save Job';
+                saveIcon.setAttribute('fill', 'none');
+                saveBtn.style.color = '';
+            }
+        }
+        
+        function openSavedJobUrl() {
+            if (!selectedSavedJobId) return;
+            const job = allSavedJobs.find(j => j.id === selectedSavedJobId);
+            if (job && job.job_url) {
+                window.open(job.job_url, '_blank', 'noopener,noreferrer');
+            }
+        }
+        
+        // Saved jobs cover letter state
+        let savedCoverLetterCache = {}; // { savedJobId: { letter, conversation, editHistory } }
+        let savedGeneratedLetter = null;
+        let savedConversationHistory = null;
+        let savedEditHistory = [];
+        let savedLanguagePreferences = {};
+        
+        function saveSavedCoverLetterToCache() {
+            if (selectedSavedJobId && savedGeneratedLetter) {
+                savedCoverLetterCache[selectedSavedJobId] = {
+                    letter: savedGeneratedLetter,
+                    conversation: savedConversationHistory,
+                    editHistory: [...savedEditHistory]
+                };
+            }
+        }
+        
+        function loadSavedCoverLetterFromCache(jobId) {
+            const cached = savedCoverLetterCache[jobId];
+            if (cached) {
+                savedGeneratedLetter = cached.letter;
+                savedConversationHistory = cached.conversation;
+                savedEditHistory = [...cached.editHistory];
+                return true;
+            }
+            savedGeneratedLetter = null;
+            savedConversationHistory = null;
+            savedEditHistory = [];
+            return false;
+        }
+        
+        function updateSavedCoverLetterUI(hasLetter) {
+            const outputBox = document.getElementById('savedOutputBox');
+            
+            if (hasLetter && savedGeneratedLetter) {
+                outputBox.textContent = savedGeneratedLetter;
+                outputBox.classList.remove('placeholder');
+                document.getElementById('savedSaveBtn').disabled = false;
+                document.getElementById('savedPdfBtn').disabled = false;
+                document.getElementById('savedCopyBtn').disabled = false;
+                document.getElementById('savedEditBtn').disabled = false;
+            } else {
+                outputBox.textContent = 'Your cover letter will appear here...';
+                outputBox.classList.add('placeholder');
+                document.getElementById('savedSaveBtn').disabled = true;
+                document.getElementById('savedPdfBtn').disabled = true;
+                document.getElementById('savedCopyBtn').disabled = true;
+                document.getElementById('savedEditBtn').disabled = true;
+            }
+            updateSavedUndoButton();
+        }
+        
+        function updateSavedUndoButton() {
+            document.getElementById('savedUndoBtn').disabled = savedEditHistory.length <= 1;
+        }
+        
+        async function generateSavedCoverLetter() {
+            if (!selectedSavedJobId) {
+                showToast('Please select a saved job first', 'error');
+                return;
+            }
+            
+            const job = allSavedJobs.find(j => j.id === selectedSavedJobId);
+            if (!job) return;
+            
+            const language = savedLanguagePreferences[selectedSavedJobId] || document.querySelector('input[name="savedLanguage"]:checked').value;
+            
+            document.getElementById('savedLoading').classList.add('active');
+            document.getElementById('savedOutputSection').style.display = 'none';
+            document.getElementById('savedGenerateBtn').disabled = true;
+            
+            try {
+                const response = await fetch(`${API_BASE}/generate-from-saved`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        job: job,
+                        language: language
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (!response.ok || data.error) {
+                    throw new Error(data.error || 'Failed to generate cover letter');
+                }
+                
+                savedGeneratedLetter = data.cover_letter;
+                savedConversationHistory = data.conversation;
+                savedEditHistory = [savedGeneratedLetter];
+                
+                saveSavedCoverLetterToCache();
+                
+                const outputBox = document.getElementById('savedOutputBox');
+                outputBox.textContent = savedGeneratedLetter;
+                outputBox.classList.remove('placeholder');
+                
+                document.getElementById('savedSaveBtn').disabled = false;
+                document.getElementById('savedPdfBtn').disabled = false;
+                document.getElementById('savedCopyBtn').disabled = false;
+                document.getElementById('savedEditBtn').disabled = false;
+                updateSavedUndoButton();
+                
+                renderSavedJobs(filteredSavedJobs);
+                showToast('Cover letter generated successfully!', 'success');
+                
+            } catch (error) {
+                showToast('Failed to generate: ' + error.message, 'error');
+            } finally {
+                document.getElementById('savedLoading').classList.remove('active');
+                document.getElementById('savedOutputSection').style.display = 'block';
+                document.getElementById('savedGenerateBtn').disabled = false;
+            }
+        }
+        
+        async function saveSavedCoverLetter() {
+            if (!savedGeneratedLetter) return;
+            
+            const job = allSavedJobs.find(j => j.id === selectedSavedJobId);
+            
+            try {
+                const response = await fetch(`${API_BASE}/save`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        cover_letter: savedGeneratedLetter,
+                        company: job?.company || 'unknown',
+                        title: job?.title || 'unknown',
+                        job_url: job?.job_url || ''
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (!response.ok || data.error) {
+                    throw new Error(data.error || 'Failed to save cover letter');
+                }
+                
+                showToast(`Saved to: ${data.filepath}`, 'success');
+                
+            } catch (error) {
+                showToast('Failed to save: ' + error.message, 'error');
+            }
+        }
+        
+        async function compileSavedPdf() {
+            if (!savedGeneratedLetter) return;
+            
+            const job = allSavedJobs.find(j => j.id === selectedSavedJobId);
+            const language = savedLanguagePreferences[selectedSavedJobId] || document.querySelector('input[name="savedLanguage"]:checked').value;
+            
+            const pdfBtn = document.getElementById('savedPdfBtn');
+            const originalText = pdfBtn.innerHTML;
+            pdfBtn.disabled = true;
+            pdfBtn.innerHTML = `
+                <svg class="spinner-small" width="16" height="16" viewBox="0 0 24 24">
+                    <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" fill="none" stroke-dasharray="31.4 31.4" transform="rotate(-90 12 12)">
+                        <animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur="1s" repeatCount="indefinite"/>
+                    </circle>
+                </svg>
+                Compiling...
+            `;
+            
+            try {
+                const response = await fetch(`${API_BASE}/compile-pdf`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        cover_letter: savedGeneratedLetter,
+                        company: job?.company || 'unknown',
+                        title: job?.title || 'unknown',
+                        language: language
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (!response.ok || data.error) {
+                    throw new Error(data.error || 'Failed to compile PDF');
+                }
+                
+                const pdfBlob = base64ToBlob(data.pdf_base64, 'application/pdf');
+                const url = URL.createObjectURL(pdfBlob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = data.filename;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                
+                showToast(`PDF saved to: ${data.filepath}`, 'success');
+                
+            } catch (error) {
+                showToast('Failed to compile PDF: ' + error.message, 'error');
+            } finally {
+                pdfBtn.disabled = false;
+                pdfBtn.innerHTML = originalText;
+            }
+        }
+        
+        function copySavedToClipboard() {
+            if (!savedGeneratedLetter) return;
+            
+            navigator.clipboard.writeText(savedGeneratedLetter).then(() => {
+                showToast('Copied to clipboard!', 'success');
+            }).catch(err => {
+                showToast('Failed to copy: ' + err.message, 'error');
+            });
+        }
+        
+        function showSavedEditDialog() {
+            if (!savedGeneratedLetter || !savedConversationHistory) {
+                showToast('Please generate a cover letter first', 'error');
+                return;
+            }
+            document.getElementById('editModal').classList.add('active');
+            document.getElementById('editModal').dataset.mode = 'saved';
+            document.getElementById('editInstruction').focus();
+        }
+        
+        async function applySavedEdit() {
+            const instruction = document.getElementById('editInstruction').value.trim();
+            if (!instruction) {
+                showToast('Please enter editing instructions', 'error');
+                return;
+            }
+            
+            if (!savedConversationHistory) {
+                showToast('No conversation context available', 'error');
+                return;
+            }
+            
+            closeEditDialog();
+            document.getElementById('savedLoading').classList.add('active');
+            document.getElementById('savedOutputSection').style.display = 'none';
+            document.getElementById('savedEditBtn').disabled = true;
+            document.getElementById('savedUndoBtn').disabled = true;
+            
+            try {
+                const response = await fetch(`${API_BASE}/edit`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        conversation: savedConversationHistory,
+                        instruction: instruction
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (!response.ok || data.error) {
+                    throw new Error(data.error || 'Failed to edit cover letter');
+                }
+                
+                savedGeneratedLetter = data.cover_letter;
+                savedConversationHistory = data.conversation;
+                savedEditHistory.push(savedGeneratedLetter);
+                
+                saveSavedCoverLetterToCache();
+                
+                const outputBox = document.getElementById('savedOutputBox');
+                outputBox.textContent = savedGeneratedLetter;
+                
+                updateSavedUndoButton();
+                
+                const editCount = savedEditHistory.length - 1;
+                showToast(`Cover letter updated! (edited ${editCount}x)`, 'success');
+                
+            } catch (error) {
+                showToast('Failed to edit: ' + error.message, 'error');
+            } finally {
+                document.getElementById('savedLoading').classList.remove('active');
+                document.getElementById('savedOutputSection').style.display = 'block';
+                document.getElementById('savedEditBtn').disabled = false;
+                updateSavedUndoButton();
+            }
+        }
+        
+        function undoSavedEdit() {
+            if (savedEditHistory.length <= 1) {
+                showToast('No previous version to revert to', 'info');
+                return;
+            }
+            
+            savedEditHistory.pop();
+            savedGeneratedLetter = savedEditHistory[savedEditHistory.length - 1];
+            
+            if (savedConversationHistory && savedConversationHistory.length >= 2) {
+                savedConversationHistory.pop();
+                savedConversationHistory.pop();
+            }
+            
+            saveSavedCoverLetterToCache();
+            
+            const outputBox = document.getElementById('savedOutputBox');
+            outputBox.textContent = savedGeneratedLetter;
+            
+            updateSavedUndoButton();
+            
+            const editCount = savedEditHistory.length - 1;
+            if (editCount > 0) {
+                showToast(`Reverted to previous version (edited ${editCount}x)`, 'success');
+            } else {
+                showToast('Reverted to original version', 'success');
+            }
+        }
+        
+        // Language preference listener for saved jobs
+        document.querySelectorAll('input[name="savedLanguage"]').forEach(input => {
+            input.addEventListener('change', (event) => {
+                if (selectedSavedJobId) {
+                    savedLanguagePreferences[selectedSavedJobId] = event.currentTarget.value;
+                }
+            });
+        });
+
+        // Keyboard navigation for saved jobs list
+        document.getElementById('savedJobList').addEventListener('keydown', handleSavedJobsKeyNavigation);
+        
+        function handleSavedJobsKeyNavigation(e) {
+            if (filteredSavedJobs.length === 0) return;
+            
+            switch (e.key) {
+                case 'ArrowDown':
+                    e.preventDefault();
+                    focusedSavedJobIndex = Math.min(focusedSavedJobIndex + 1, filteredSavedJobs.length - 1);
+                    updateFocusedSavedJob();
+                    break;
+                case 'ArrowUp':
+                    e.preventDefault();
+                    focusedSavedJobIndex = Math.max(focusedSavedJobIndex - 1, 0);
+                    updateFocusedSavedJob();
+                    break;
+                case 'Enter':
+                    e.preventDefault();
+                    if (focusedSavedJobIndex >= 0 && focusedSavedJobIndex < filteredSavedJobs.length) {
+                        const job = filteredSavedJobs[focusedSavedJobIndex];
+                        const element = document.querySelector(`#savedJobList .job-item[data-id="${job.id}"]`);
+                        selectSavedJob(job.id, element);
+                    }
+                    break;
+                case 'Delete':
+                    e.preventDefault();
+                    if (selectedSavedJobId) {
+                        removeCurrentSavedJob();
+                    }
+                    break;
+            }
+        }
+        
+        function updateFocusedSavedJob() {
+            document.querySelectorAll('#savedJobList .job-item').forEach(el => el.classList.remove('focused'));
+            
+            if (focusedSavedJobIndex >= 0 && focusedSavedJobIndex < filteredSavedJobs.length) {
+                const job = filteredSavedJobs[focusedSavedJobIndex];
+                const element = document.querySelector(`#savedJobList .job-item[data-id="${job.id}"]`);
+                if (element) {
+                    element.classList.add('focused');
+                    element.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+                }
+            }
+        }
+        
+        // === EDIT FUNCTIONALITY ===
+        
+        function showEditDialog() {
+            if (!generatedLetter || !conversationHistory) {
+                showToast('Please generate a cover letter first', 'error');
+                return;
+            }
+            document.getElementById('editModal').classList.add('active');
+            document.getElementById('editInstruction').focus();
+        }
+        
+        function closeEditDialog(event) {
+            if (event && event.target !== event.currentTarget) return;
+            document.getElementById('editModal').classList.remove('active');
+            document.getElementById('editInstruction').value = '';
+        }
+        
+        function applyQuickEdit(instruction) {
+            document.getElementById('editInstruction').value = instruction;
+        }
+        
+        async function applyEdit() {
+            // Check if this is for saved jobs mode
+            const modal = document.getElementById('editModal');
+            if (modal.dataset.mode === 'saved') {
+                return applySavedEdit();
+            }
+            
+            const instruction = document.getElementById('editInstruction').value.trim();
+            if (!instruction) {
+                showToast('Please enter editing instructions', 'error');
+                return;
+            }
+            
+            if (!conversationHistory) {
+                showToast('No conversation context available', 'error');
+                return;
+            }
+            
+            // Close modal and show loading
+            closeEditDialog();
+            document.getElementById('loading').classList.add('active');
+            document.getElementById('outputSection').style.display = 'none';
+            document.getElementById('editBtn').disabled = true;
+            document.getElementById('undoBtn').disabled = true;
+            
+            try {
+                const response = await fetch(`${API_BASE}/edit`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        conversation: conversationHistory,
+                        instruction: instruction
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (!response.ok || data.error) {
+                    throw new Error(data.error || 'Failed to edit cover letter');
+                }
+                
+                // Update state
+                generatedLetter = data.cover_letter;
+                conversationHistory = data.conversation;
+                editHistory.push(generatedLetter);
+                
+                // Save to cache after edit
+                saveCoverLetterToCache();
+                
+                // Update UI
+                const outputBox = document.getElementById('outputBox');
+                outputBox.textContent = generatedLetter;
+                
+                updateUndoButton();
+                saveState();
+                
+                const editCount = editHistory.length - 1;
+                showToast(`Cover letter updated! (edited ${editCount}x)`, 'success');
+                
+            } catch (error) {
+                showToast('Failed to edit: ' + error.message, 'error');
+            } finally {
+                document.getElementById('loading').classList.remove('active');
+                document.getElementById('outputSection').style.display = 'block';
+                document.getElementById('editBtn').disabled = false;
+                updateUndoButton();
+            }
+        }
+        
+        function undoEdit() {
+            if (editHistory.length <= 1) {
+                showToast('No previous version to revert to', 'info');
+                return;
+            }
+            
+            // Remove current version
+            editHistory.pop();
+            
+            // Get previous version
+            generatedLetter = editHistory[editHistory.length - 1];
+            
+            // Remove last exchange from conversation (user edit request + assistant response)
+            if (conversationHistory && conversationHistory.length >= 2) {
+                conversationHistory.pop();  // Remove assistant response
+                conversationHistory.pop();  // Remove user edit request
+            }
+            
+            // Save to cache after undo
+            saveCoverLetterToCache();
+            
+            // Update UI
+            const outputBox = document.getElementById('outputBox');
+            outputBox.textContent = generatedLetter;
+            
+            updateUndoButton();
+            saveState();
+            
+            const editCount = editHistory.length - 1;
+            if (editCount > 0) {
+                showToast(`Reverted to previous version (edited ${editCount}x)`, 'success');
+            } else {
+                showToast('Reverted to original version', 'success');
+            }
+        }
+        
+        function updateUndoButton() {
+            const undoBtn = document.getElementById('undoBtn');
+            undoBtn.disabled = editHistory.length <= 1;
+        }
+        
+        // Handle Escape key to close modal
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                const modal = document.getElementById('editModal');
+                if (modal.classList.contains('active')) {
+                    closeEditDialog();
+                }
+            }
+            // Ctrl+Enter to apply edit when modal is open
+            if (e.key === 'Enter' && e.ctrlKey) {
+                const modal = document.getElementById('editModal');
+                if (modal.classList.contains('active')) {
+                    applyEdit();
+                }
+            }
+        });
+        
+        // Initialize on page load
+        document.addEventListener('DOMContentLoaded', () => {
+            loadPersistedState();
+            checkLatexAvailability();
+            loadSearchConfig();
+            loadSavedJobs(); // Load saved jobs to populate the cache
+        });
+    </script>
+</body>
+</html>

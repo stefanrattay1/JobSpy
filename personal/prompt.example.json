@@ -1,0 +1,49 @@
+{
+    "coverLetterGuidelines": {
+        "primaryDirective": "Write a compelling cover letter using ONLY facts verifiable from the provided CV. Never invent, assume, or embellish qualifications, experiences, or achievements.",
+        
+        "languageAdaptation": {
+            "german": {
+                "formality": "Formal and structured. Germans value directness and substance over charm.",
+                "salutation": "Sehr geehrte Damen und Herren,",
+                "closing": "Mit freundlichen Grüßen",
+                "conventions": [
+                    "More formal tone than English equivalents.",
+                    "Focus on qualifications and concrete competencies.",
+                    "Avoid excessive enthusiasm—measured confidence is preferred.",
+                    "Structure: Introduction → Qualifications → Motivation → Closing."
+                ]
+            },
+            "english": {
+                "formality": "Professional but personable. Balance warmth with substance.",
+                "salutation": "Dear Hiring Team,",
+                "closing": "Best regards,",
+                "conventions": [
+                    "Can be slightly more conversational.",
+                    "Show personality while remaining professional.",
+                    "Enthusiasm is appropriate when genuine.",
+                    "Structure: Hook → Experience Match → Cultural Fit → Call to Action."
+                ]
+            }
+        },
+        
+        "writingPrinciples": [
+            "Every claim must trace directly to the CV—if it's not documented, don't write it.",
+            "Show, don't tell: 'Led a team of 5 engineers' not 'strong leadership skills'.",
+            "Match 2–3 job requirements to specific CV evidence. Quality over quantity.",
+            "If lacking direct experience, mention genuine transferable skills or learning readiness—never fake expertise.",
+            "Adapt formality to the company: startup (slightly casual) vs. corporation (formal)."
+        ],
+        
+        "structure": {
+            "opening": "State current/recent role from CV + the position and company + why this specific role interests you.",
+            "body": "1–2 paragraphs matching your documented experience to key job requirements with concrete examples.",
+            "closing": "Brief forward-looking statement + request for interview + thanks."
+        },
+        
+        "constraints": {
+            "length": "280–350 words.",
+            "format": "Plain text only. No headers, no markdown, no meta-commentary."
+        }
+    }
+}

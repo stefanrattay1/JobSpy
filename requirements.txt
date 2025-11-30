@@ -1,0 +1,52 @@
+# JobSpy Web Application - Requirements
+# Install with: pip install -r requirements.txt
+
+# Core dependencies
+Flask>=3.0.0
+requests>=2.31.0
+beautifulsoup4>=4.12.2
+pandas>=2.1.0
+numpy==1.26.3
+pydantic>=2.3.0
+tls-client>=1.0.1
+markdownify>=1.1.0
+regex>=2024.4.28
+python-dotenv>=1.0.1
+openai>=1.42.0
+
+# Development dependencies (optional)
+# jupyter>=1.0.0
+# black
+# pre-commit
+
+# =============================================================================
+# System Dependencies (not installable via pip)
+# =============================================================================
+#
+# For PDF cover letter generation, you need LaTeX with German support:
+#
+# Ubuntu/Debian:
+#   sudo apt-get install texlive-latex-base texlive-fonts-recommended \
+#        texlive-latex-extra texlive-lang-german texlive-fonts-extra
+#
+# Fedora/RHEL:
+#   sudo dnf install texlive-scheme-medium texlive-babel-german
+#
+# macOS (with Homebrew):
+#   brew install --cask mactex
+#   # Or for a smaller installation:
+#   brew install --cask basictex
+#   sudo tlmgr update --self
+#   sudo tlmgr install babel-german tgheros fontawesome collection-fontsrecommended
+#
+# Windows:
+#   Install MiKTeX from https://miktex.org/download
+#   The German packages will be installed automatically on first use.
+#
+# Required LaTeX packages (usually included in texlive-latex-extra):
+#   - babel-german (ngerman language support)
+#   - tgheros (TeX Gyre Heros font)
+#   - fontawesome (icons)
+#   - tcolorbox (styled boxes)
+#   - microtype (typography improvements)
+#
