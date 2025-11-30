@@ -40,7 +40,7 @@
 
 ### Python Dependencies
 
-\`\`\`bash
+```bash
 # Clone the repository
 git clone https://github.com/yourusername/JobSpy.git
 cd JobSpy
@@ -51,37 +51,37 @@ source venv/bin/activate  # On Windows: venv\Scripts\activate
 
 # Install dependencies
 pip install -r requirements.txt
-\`\`\`
+```
 
 ### LaTeX Installation (Optional - for PDF generation)
 
 <details>
 <summary><b>Ubuntu/Debian</b></summary>
 
-\`\`\`bash
-sudo apt-get install texlive-latex-base texlive-fonts-recommended \\
+```bash
+sudo apt-get install texlive-latex-base texlive-fonts-recommended \
      texlive-latex-extra texlive-lang-german texlive-fonts-extra
-\`\`\`
+```
 </details>
 
 <details>
 <summary><b>Fedora/RHEL</b></summary>
 
-\`\`\`bash
+```bash
 sudo dnf install texlive-scheme-medium texlive-babel-german
-\`\`\`
+```
 </details>
 
 <details>
 <summary><b>macOS</b></summary>
 
-\`\`\`bash
+```bash
 brew install --cask mactex
 # Or for a smaller installation:
 brew install --cask basictex
 sudo tlmgr update --self
 sudo tlmgr install babel-german tgheros fontawesome collection-fontsrecommended
-\`\`\`
+```
 </details>
 
 <details>
@@ -94,9 +94,9 @@ Install [MiKTeX](https://miktex.org/download). German packages will be installed
 
 ### 1. Environment Variables
 
-Create a \`.env\` file in the project root:
+Create a `.env` file in the project root:
 
-\`\`\`bash
+```bash
 # Required for cover letter generation
 OPENAI_API_KEY=your-openai-api-key
 
@@ -110,13 +110,13 @@ HOME_ADDRESS="Your Street 123, City, Country"
 JOBSPY_HOST=127.0.0.1
 JOBSPY_PORT=5000
 JOBSPY_DEBUG=false
-\`\`\`
+```
 
 ### 2. Personal Files Setup
 
 Copy the example files and customize them with your information:
 
-\`\`\`bash
+```bash
 # Cover letter generation prompt configuration
 cp personal/prompt.example.json personal/prompt.json
 
@@ -126,17 +126,17 @@ cp templates/cover_letter_template.example.tex templates/cover_letter_template.t
 # Add your CVs to the personal folder
 # - personal/CV_en.pdf (English CV)
 # - personal/CV_de.pdf (German CV)
-\`\`\`
+```
 
 ### 3. Cache Files (Auto-generated)
 
 The following cache files are created automatically but you can initialize them:
 
-\`\`\`bash
+```bash
 cp cache/geocode.example.json cache/geocode.json
 cp cache/duration.example.json cache/duration.json
 cp cache/saved_jobs.example.json cache/saved_jobs.json
-\`\`\`
+```
 
 ## 🚀 Usage
 
@@ -144,9 +144,9 @@ cp cache/saved_jobs.example.json cache/saved_jobs.json
 
 The web application provides a user-friendly interface for all features:
 
-\`\`\`bash
+```bash
 python app.py
-\`\`\`
+```
 
 Then open http://127.0.0.1:5000 in your browser.
 
@@ -159,12 +159,12 @@ Then open http://127.0.0.1:5000 in your browser.
 
 For batch job searching without the web interface:
 
-\`\`\`bash
+```bash
 python main.py
-\`\`\`
+```
 
 **Environment variable overrides:**
-\`\`\`bash
+```bash
 # Custom queries (comma-separated)
 export BEST_QUERIES="process engineer,simulation engineer"
 
@@ -181,33 +181,33 @@ export HOME_ADDRESS="Your Address, City, Country"
 
 # Enable/disable AI sorting
 export AI_SORT=1
-\`\`\`
+```
 
 ### Command Line - Cover Letter Generator
 
 Interactive terminal-based cover letter generation:
 
-\`\`\`bash
+```bash
 python cover_letter_generator.py
-\`\`\`
+```
 
 ### Command Line - Travel Time Annotation
 
 Annotate an existing jobs CSV with commute times:
 
-\`\`\`bash
-python travel_time_filter_here.py \\
-  --input reports/jobs.csv \\
-  --output reports/jobs_with_times.csv \\
-  --home "Your Address, City, Country" \\
-  --country DE \\
-  --max-drive 45 \\
+```bash
+python travel_time_filter_here.py \
+  --input reports/jobs.csv \
+  --output reports/jobs_with_times.csv \
+  --home "Your Address, City, Country" \
+  --country DE \
+  --max-drive 45 \
   --max-transit 60
-\`\`\`
+```
 
 ## 📁 Project Structure
 
-\`\`\`
+```
 JobSpy/
 ├── app.py                      # Flask web application entry point
 ├── main.py                     # CLI job search script
@@ -254,13 +254,13 @@ JobSpy/
 │
 └── cover_letters/              # Generated cover letters (gitignored)
     └── *.txt, *.pdf            # Cover letter files
-\`\`\`
+```
 
 ## 🔧 API Reference
 
-### \`scrape_jobs()\` Parameters
+### `scrape_jobs()` Parameters
 
-\`\`\`python
+```python
 from jobspy import scrape_jobs
 
 jobs = scrape_jobs(
@@ -276,33 +276,33 @@ jobs = scrape_jobs(
     enforce_annual_salary=True,                      # Normalize salaries
     verbose=1,                                       # Logging level (0-2)
 )
-\`\`\`
+```
 
 <details>
 <summary><b>All Parameters</b></summary>
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| \`site_name\` | list\|str | Job boards: linkedin, indeed, glassdoor, google, zip_recruiter, stepstone, absolventa, bayt, bdjobs, naukri |
-| \`search_term\` | str | Search query |
-| \`google_search_term\` | str | Specific search term for Google Jobs |
-| \`location\` | str | Location to search |
-| \`distance\` | int | Search radius in miles (default: 50) |
-| \`job_type\` | str | fulltime, parttime, internship, contract |
-| \`is_remote\` | bool | Filter for remote jobs |
-| \`results_wanted\` | int | Number of results per site |
-| \`hours_old\` | int | Maximum job age in hours |
-| \`easy_apply\` | bool | Filter for easy apply jobs |
-| \`linkedin_fetch_description\` | bool | Fetch full LinkedIn descriptions (slower) |
-| \`linkedin_company_ids\` | list[int] | Filter by company IDs |
-| \`country_indeed\` | str | Country for Indeed/Glassdoor |
-| \`enforce_annual_salary\` | bool | Convert all salaries to annual |
-| \`description_format\` | str | markdown or html |
-| \`proxies\` | list | Proxy servers for rotation |
-| \`ca_cert\` | str | CA certificate for proxies |
-| \`user_agent\` | str | Custom user agent |
-| \`offset\` | int | Start from result offset |
-| \`verbose\` | int | Logging verbosity (0-2) |
+| `site_name` | list\|str | Job boards: linkedin, indeed, glassdoor, google, zip_recruiter, stepstone, absolventa, bayt, bdjobs, naukri |
+| `search_term` | str | Search query |
+| `google_search_term` | str | Specific search term for Google Jobs |
+| `location` | str | Location to search |
+| `distance` | int | Search radius in miles (default: 50) |
+| `job_type` | str | fulltime, parttime, internship, contract |
+| `is_remote` | bool | Filter for remote jobs |
+| `results_wanted` | int | Number of results per site |
+| `hours_old` | int | Maximum job age in hours |
+| `easy_apply` | bool | Filter for easy apply jobs |
+| `linkedin_fetch_description` | bool | Fetch full LinkedIn descriptions (slower) |
+| `linkedin_company_ids` | list[int] | Filter by company IDs |
+| `country_indeed` | str | Country for Indeed/Glassdoor |
+| `enforce_annual_salary` | bool | Convert all salaries to annual |
+| `description_format` | str | markdown or html |
+| `proxies` | list | Proxy servers for rotation |
+| `ca_cert` | str | CA certificate for proxies |
+| `user_agent` | str | Custom user agent |
+| `offset` | int | Start from result offset |
+| `verbose` | int | Logging verbosity (0-2) |
 
 </details>
 
@@ -348,9 +348,9 @@ Get your key at: https://developer.here.com/ (Free tier: 250k transactions/month
 - **Indeed**: Best scraper with minimal rate limiting.
 - **Result Caps**: Most job boards cap at ~1000 results per search.
 - **Indeed Search Tips**: 
-  - Use \`-\` to exclude words
-  - Use \`""\` for exact match
-  - Example: \`"process engineer" simulation -senior -manager\`
+  - Use `-` to exclude words
+  - Use `""` for exact match
+  - Example: `"process engineer" simulation -senior -manager`
 
 ## 🤝 Contributing
 
