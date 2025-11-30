@@ -1,5 +1,6 @@
 import csv
 import os
+import re
 from datetime import datetime
 import pandas as pd
 from jobspy import scrape_jobs
@@ -155,7 +156,7 @@ def main() -> None:
             if exclude_raw and not df.empty:
                 excl_terms = [t.strip().lower() for t in exclude_raw.split(',') if t.strip()]
                 if excl_terms:
-                    pattern = '|'.join([fr'\b{pd.re.escape(t)}\b' for t in excl_terms]) if hasattr(pd, 're') else '|'.join(excl_terms)
+                    pattern = '|'.join([fr'\b{re.escape(t)}\b' for t in excl_terms])
                     df = df[~df['__fulltext'].str.contains(pattern, case=False, regex=True)]
 
             # Keyword weights for relevance score KEYWORD_WEIGHTS="simulation:3,verfahren:2,prozess:2"

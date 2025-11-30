@@ -1,15 +1,19 @@
 from __future__ import annotations
 
+import logging
 import os
 import time
 import csv
 import json
 from dataclasses import dataclass
-from typing import Optional, Iterable, Tuple
+from typing import Optional, Tuple, Dict, Any
 import re
 
 import requests
 import pandas as pd
+
+# Configure logging
+logger = logging.getLogger(__name__)
 
 try:
     from dotenv import load_dotenv  # type: ignore

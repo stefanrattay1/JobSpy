@@ -2,7 +2,7 @@
 
 This script enumerates many search configurations (query × site set × time window × distance × location)
 and, for each, retrieves ONLY up to two jobs (fast + cheap) using `jobspy.scrape_jobs`. It then
-asks the OpenAI `gpt-5-mini` model (Responses API) to grade those postings for CV relevance.
+asks the OpenAI `gpt-4o-mini` model (Responses API) to grade those postings for CV relevance.
 
 Glassdoor has been removed (errors / slower & limited location parsing). Site combinations now:
     1. linkedin
@@ -334,7 +334,7 @@ def score_with_gpt(conf: SearchConfig, jobs_df: pd.DataFrame) -> Dict[str, Any]:
     messages = build_prompt(jobs_df, conf)
     try:
         response = client.responses.create(
-            model="gpt-5-mini",
+            model="gpt-4o-mini",
             input=messages,
         )
         text_out = response.output_text  # type: ignore[attr-defined]

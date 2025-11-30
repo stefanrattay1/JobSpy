@@ -16,15 +16,23 @@ try:  # load env if available
 except Exception:
     pass
 
+# Default to gpt-4o-mini for cost-effective AI sorting
 DEFAULT_MODEL = os.getenv("AI_SORT_MODEL", "gpt-5-mini")
 
 
 def _best_commute_minutes(row: pd.Series) -> Optional[int]:
-    """Return transit minutes only (sorting is transit-first by request)."""
+    """Return transit minutes only (sorting is transit-first by request).
+    
+    Args:
+        row: A pandas Series representing a job row.
+        
+    Returns:
+        The transit time in minutes, or None if unavailable.
+    """
     t = row.get("transit_minutes")
     try:
         return None if pd.isna(t) else int(float(t))
-    except Exception:
+    except (ValueError, TypeError):
         return None
 
 

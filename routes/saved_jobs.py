@@ -3,38 +3,61 @@ Saved Jobs routes blueprint - handles saving and retrieving liked/saved jobs.
 """
 
 import json
+import logging
 from pathlib import Path
 from datetime import datetime
+from typing import List, Dict, Any
 
 from flask import Blueprint, jsonify, request, current_app
+
+logger = logging.getLogger(__name__)
 
 saved_jobs_bp = Blueprint('saved_jobs', __name__)
 
 
 def get_saved_jobs_file() -> Path:
-    """Get the path to the saved jobs file."""
+    """Get the path to the saved jobs file.
+    
+    Returns:
+        Path to the saved_jobs.json file in the cache directory.
+    """
     cache_dir = current_app.config['CACHE_DIR']
     return cache_dir / "saved_jobs.json"
 
 
-def load_saved_jobs() -> list:
-    """Load saved jobs from file."""
+def load_saved_jobs() -> List[Dict[str, Any]]:
+    """Load saved jobs from file.
+    
+    Returns:
+        List of saved job dictionaries.
+    """
     saved_file = get_saved_jobs_file()
     if saved_file.exists():
         try:
             with open(saved_file, 'r', encoding='utf-8') as f:
-                return json.load(f)
-        except (json.JSONDecodeError, IOError):
+                data = json.load(f)
+                logger.debug("Loaded %d saved jobs from %s", len(data), saved_file)
+                return data
+        except json.JSONDecodeError as e:
+            logger.error("Failed to parse saved jobs file: %s", e)
+            return []
+        except IOError as e:
+            logger.error("Failed to read saved jobs file: %s", e)
             return []
     return []
 
 
-def save_jobs_to_file(jobs: list):
-    """Save jobs to file."""
+def save_jobs_to_file(jobs: List[Dict[str, Any]]) -> None:
+    """Save jobs to file.
+    
+    Args:
+        jobs: List of job dictionaries to save.
+    """
     saved_file = get_saved_jobs_file()
     saved_file.parent.mkdir(parents=True, exist_ok=True)
     with open(saved_file, 'w', encoding='utf-8') as f:
         json.dump(jobs, f, indent=2, ensure_ascii=False)
+    logger.debug("Saved %d jobs to %s", len(jobs), saved_file)
 
 
 @saved_jobs_bp.route("/saved-jobs", methods=["GET"])
