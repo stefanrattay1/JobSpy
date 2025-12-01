@@ -225,9 +225,19 @@ def _run_search(session_id: str, config: dict, msg_queue: queue.Queue, app) -> N
                     except Exception as e:
                         _send_progress(msg_queue, "warning", f"   ⚠ Skipped due to error: {str(e)[:100]}")
             
-            # Combine results
+            # Combine results - filter out empty DataFrames and drop all-NA columns to avoid FutureWarning
             if all_jobs_frames:
-                jobs = pd.concat(all_jobs_frames, ignore_index=True)
+                non_empty_frames = [df for df in all_jobs_frames if not df.empty and len(df.columns) > 0]
+                if non_empty_frames:
+                    # Drop columns that are entirely NA from each frame before concat
+                    cleaned_frames = [df.dropna(axis=1, how='all') for df in non_empty_frames]
+                    cleaned_frames = [df for df in cleaned_frames if not df.empty]
+                    if cleaned_frames:
+                        jobs = pd.concat(cleaned_frames, ignore_index=True)
+                    else:
+                        jobs = pd.DataFrame()
+                else:
+                    jobs = pd.DataFrame()
             else:
                 jobs = pd.DataFrame()
                 _send_progress(msg_queue, "warning", "⚠️ No jobs retrieved from any query")

@@ -209,6 +209,7 @@ def _ai_rank_ids(items: List[Dict[str, Any]], model: str, prompt: Optional[str])
 
     client = _get_openai_client()
     if client is None:
+        print("[AI SORT] No OpenAI client available (missing API key?)")
         return None
 
     # Keep payload small; if an exceptionally large list sneaks in, truncate (AI will still return subset ordering)
@@ -218,21 +219,39 @@ def _ai_rank_ids(items: List[Dict[str, Any]], model: str, prompt: Optional[str])
 
     instructions = prompt or _default_prompt()
 
+    print(f"[AI SORT] Sending {len(sliced)} jobs to {model} for ranking...")
+
     try:
         resp = client.responses.create(
             model=model,
             instructions=instructions,
             input="JOBS JSON:\n" + json.dumps(payload, ensure_ascii=False),
-            store=False,
+            store=True,
         )
         text = getattr(resp, "output_text", "") or ""
         ids = _extract_json_array(text)
+        if ids is None:
+            print(f"[AI SORT] Failed to parse response. Raw output (first 500 chars): {text[:500] if text else 'Empty response'}")
+        else:
+            print(f"[AI SORT] Successfully ranked {len(ids)} jobs")
         return ids
     except Exception as e:  # Non-fatal; we fall back to deterministic ordering.
         msg = str(e)
-        if len(msg) > 160:
-            msg = msg[:157] + "..."
         print(f"[AI SORT] Ranking skipped: {e.__class__.__name__}: {msg}")
+        # Try to extract more details from the exception
+        if hasattr(e, 'response'):
+            try:
+                resp_obj = e.response
+                print(f"[AI SORT] Response status: {getattr(resp_obj, 'status_code', 'N/A')}")
+                print(f"[AI SORT] Response headers: {dict(getattr(resp_obj, 'headers', {}))}")
+                resp_text = getattr(resp_obj, 'text', None) or getattr(resp_obj, 'content', b'').decode('utf-8', errors='replace')
+                print(f"[AI SORT] Response body (first 500 chars): {resp_text[:500] if resp_text else 'Empty'}")
+            except Exception as inner_e:
+                print(f"[AI SORT] Could not extract response details: {inner_e}")
+        if hasattr(e, 'body'):
+            print(f"[AI SORT] Error body: {e.body}")
+        if hasattr(e, 'message'):
+            print(f"[AI SORT] Error message: {e.message}")
         return None
 
 
@@ -296,7 +315,7 @@ def group_and_ai_sort_jobs(
     large_ids.extend(missing_idx)
 
     # Build AI ranking per category
-    def rank_category(idxs: List[int]) -> List[int]:
+    def rank_category(idxs: List[int], category_name: str = "unknown") -> List[int]:
         if not idxs:
             return []
         # Build payload with stable ids
@@ -307,8 +326,10 @@ def group_and_ai_sort_jobs(
             id_map[rid] = i
             items.append(_compact_job_repr(df.loc[i], rid))
 
+        print(f"[AI SORT] Ranking {len(idxs)} jobs in '{category_name}' category...")
         ids = _ai_rank_ids(items, model=model, prompt=prompt)
         if not ids:
+            print(f"[AI SORT] Using fallback deterministic sort for '{category_name}' category")
             # Fallback deterministic sort: newest date, then best commute, then title
             sub = df.loc[idxs].copy()
             # Normalize date for ordering (if available)
@@ -339,9 +360,11 @@ def group_and_ai_sort_jobs(
                 ordered_idx.append(i)
         return ordered_idx
 
-    low_ordered = rank_category(low_ids)
-    med_ordered = rank_category(med_ids)
-    large_ordered = rank_category(large_ids)
+    print(f"[AI SORT] Starting AI ranking for {n} total jobs (low: {len(low_ids)}, medium: {len(med_ids)}, large: {len(large_ids)})")
+    low_ordered = rank_category(low_ids, "low")
+    med_ordered = rank_category(med_ids, "medium")
+    large_ordered = rank_category(large_ids, "large")
+    print(f"[AI SORT] Completed ranking all categories")
 
     # Assign category and order
     category = [None] * n

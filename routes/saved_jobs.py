@@ -4,15 +4,29 @@ Saved Jobs routes blueprint - handles saving and retrieving liked/saved jobs.
 
 import json
 import logging
+import re
 from pathlib import Path
 from datetime import datetime
 from typing import List, Dict, Any
+from urllib.parse import unquote
 
 from flask import Blueprint, jsonify, request, current_app
 
 logger = logging.getLogger(__name__)
 
 saved_jobs_bp = Blueprint('saved_jobs', __name__)
+
+
+def sanitize_id(text: str) -> str:
+    """Sanitize a string to be URL-safe for use as an ID.
+    
+    Replaces problematic characters with underscores.
+    """
+    # Replace characters that cause URL issues: & ? / # % and others
+    sanitized = re.sub(r'[&?/#%+\\]', '_', text)
+    # Replace multiple consecutive underscores with single
+    sanitized = re.sub(r'_+', '_', sanitized)
+    return sanitized
 
 
 def get_saved_jobs_file() -> Path:
@@ -78,9 +92,15 @@ def save_job():
         if not data:
             return jsonify({"error": "No data provided"}), 400
         
+        # Generate URL-safe ID by sanitizing company and title
+        company = sanitize_id(data.get('company', 'unknown'))
+        title = sanitize_id(data.get('title', 'unknown'))
+        timestamp = datetime.now().strftime('%Y%m%d%H%M%S')
+        generated_id = f"{company}_{title}_{timestamp}"
+        
         # Required fields
         job_data = {
-            "id": data.get("id") or f"{data.get('company', 'unknown')}_{data.get('title', 'unknown')}_{datetime.now().strftime('%Y%m%d%H%M%S')}",
+            "id": data.get("id") or generated_id,
             "title": data.get("title", ""),
             "company": data.get("company", ""),
             "location": data.get("location", ""),
@@ -112,27 +132,6 @@ def save_job():
         return jsonify({"error": str(e)}), 500
 
 
-@saved_jobs_bp.route("/saved-jobs/<job_id>", methods=["DELETE"])
-def remove_saved_job(job_id):
-    """Remove a job from the saved list."""
-    try:
-        jobs = load_saved_jobs()
-        
-        # Find and remove the job
-        original_count = len(jobs)
-        jobs = [j for j in jobs if j.get("id") != job_id and j.get("job_url") != job_id]
-        
-        if len(jobs) == original_count:
-            return jsonify({"error": "Job not found"}), 404
-        
-        save_jobs_to_file(jobs)
-        
-        return jsonify({"success": True, "count": len(jobs)})
-    
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
-
-
 @saved_jobs_bp.route("/saved-jobs/check", methods=["POST"])
 def check_saved_status():
     """Check if a job is already saved (by job_url)."""
@@ -159,4 +158,33 @@ def clear_saved_jobs():
         save_jobs_to_file([])
         return jsonify({"success": True, "count": 0})
     except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@saved_jobs_bp.route("/saved-jobs/<job_id>", methods=["DELETE"])
+def remove_saved_job(job_id):
+    """Remove a job from the saved list."""
+    try:
+        # URL decode the job_id to handle special characters
+        decoded_job_id = unquote(job_id)
+        logger.debug("Attempting to remove job with id: %s (decoded: %s)", job_id, decoded_job_id)
+        
+        jobs = load_saved_jobs()
+        
+        # Find and remove the job - check both original and decoded versions
+        original_count = len(jobs)
+        jobs = [j for j in jobs if j.get("id") != job_id and j.get("id") != decoded_job_id 
+                and j.get("job_url") != job_id and j.get("job_url") != decoded_job_id]
+        
+        if len(jobs) == original_count:
+            logger.warning("Job not found. Looking for id: %s or %s. Available ids: %s", 
+                          job_id, decoded_job_id, [j.get("id") for j in load_saved_jobs()])
+            return jsonify({"error": "Job not found"}), 404
+        
+        save_jobs_to_file(jobs)
+        
+        return jsonify({"success": True, "count": len(jobs)})
+    
+    except Exception as e:
+        logger.error("Error removing saved job: %s", e)
         return jsonify({"error": str(e)}), 500

@@ -4,6 +4,8 @@ Absolventa.de job scraper - German job portal for graduates and young profession
 
 from __future__ import annotations
 
+import html
+import json
 import math
 import random
 import time
@@ -117,7 +119,9 @@ class Absolventa(Scraper):
                     if response.status_code == 429:
                         log.error("429 Response - Rate limited by Absolventa")
                     else:
-                        log.error(f"Absolventa response status code {response.status_code}")
+                        log.error(f"Absolventa response status code {response.status_code} for URL: {search_url}")
+                        log.error(f"Response headers: {dict(response.headers)}")
+                        log.error(f"Response text (first 500 chars): {response.text[:500] if response.text else 'Empty response'}")
                     break
 
                 soup = BeautifulSoup(response.text, "html.parser")
@@ -171,6 +175,21 @@ class Absolventa(Scraper):
         job_list = job_list[: scraper_input.results_wanted]
         return JobResponse(jobs=job_list)
 
+    # Mapping of English city names to German city names for Absolventa URLs
+    CITY_NAME_MAPPING = {
+        "cologne": "koeln",
+        "munich": "muenchen",
+        "nuremberg": "nuernberg",
+        "frankfurt": "frankfurt-am-main",
+        "hanover": "hannover",
+        "vienna": "wien",
+        "zurich": "zuerich",
+        "basle": "basel",
+        "brunswick": "braunschweig",
+        "aachen": "aachen",
+        "freiburg": "freiburg-im-breisgau",
+    }
+
     def _build_search_url(self, page: int = 1) -> str:
         """
         Builds the search URL based on scraper input.
@@ -199,6 +218,9 @@ class Absolventa(Scraper):
             location = location.replace(" ", "-")
             # Convert German umlauts to ASCII equivalents
             location = location.replace("ü", "ue").replace("ä", "ae").replace("ö", "oe").replace("ß", "ss")
+            # Map English city names to German equivalents
+            if location in self.CITY_NAME_MAPPING:
+                location = self.CITY_NAME_MAPPING[location]
             if location:
                 location_path = f"/stadt/{quote(location, safe='-')}"
         
@@ -419,6 +441,9 @@ class Absolventa(Scraper):
         """
         Fetches and parses the job details page.
         
+        Uses JSON-LD structured data when available (most reliable),
+        falls back to HTML parsing.
+        
         :param job_url: Job page URL
         :return: Dictionary with job details
         """
@@ -432,124 +457,187 @@ class Absolventa(Scraper):
             soup = BeautifulSoup(response.text, "html.parser")
             details = {}
 
-            # Extract title from h1
-            title_elem = soup.find("h1")
-            if title_elem:
-                details["title"] = title_elem.get_text(strip=True)
+            # Try to extract from JSON-LD first (most reliable)
+            json_ld_data = self._extract_json_ld(soup)
+            if json_ld_data:
+                details.update(json_ld_data)
 
-            # Extract company name - look for link to /unternehmen/
-            company_links = soup.find_all("a", href=re.compile(r"/unternehmen/"))
-            for company_link in company_links:
-                company_text = company_link.get_text(strip=True)
-                if company_text:  # Only use links that have text
-                    # Remove "Logo" suffix if present
-                    company_text = re.sub(r'\s*Logo\s*$', '', company_text, flags=re.IGNORECASE)
-                    if company_text:  # Make sure we still have text after removing Logo
-                        details["company_name"] = company_text
-                        details["company_url"] = urljoin(self.base_url, company_link.get("href", ""))
-                        break
-            
-            # Alternative: look for company name in page text near "Standort"
+            # Extract title from h1 if not from JSON-LD
+            if not details.get("title"):
+                title_elem = soup.find("h1")
+                if title_elem:
+                    details["title"] = title_elem.get_text(strip=True)
+
+            # Extract company name from links if not from JSON-LD
             if not details.get("company_name"):
-                standort_section = soup.find("h2", string=re.compile(r'Standort'))
-                if standort_section:
-                    # Company name often appears in standort section
-                    standort_text = standort_section.parent.get_text() if standort_section.parent else ""
-                    company_match = re.search(r'^([^,\n]+(?:GmbH|AG|KG|SE|e\.V\.))', standort_text)
-                    if company_match:
-                        details["company_name"] = company_match.group(1).strip()
+                company_links = soup.find_all("a", href=re.compile(r"/unternehmen/"))
+                for company_link in company_links:
+                    company_text = company_link.get_text(strip=True)
+                    if company_text:
+                        company_text = re.sub(r'\s*Logo\s*$', '', company_text, flags=re.IGNORECASE)
+                        if company_text:
+                            details["company_name"] = company_text
+                            details["company_url"] = urljoin(self.base_url, company_link.get("href", ""))
+                            break
 
-            # Extract description - look for main content
-            description_parts = []
-            
-            # Find all content sections (h2 headings and their content)
-            for heading in soup.find_all(["h2", "h3"]):
-                heading_text = heading.get_text(strip=True)
-                content = []
-                
-                # Get content after heading until next heading
-                for sibling in heading.find_next_siblings():
-                    if sibling.name in ["h2", "h3"]:
-                        break
-                    if sibling.name == "ul":
-                        for li in sibling.find_all("li"):
-                            content.append(f"• {li.get_text(strip=True)}")
-                    elif sibling.name == "p":
-                        content.append(sibling.get_text(strip=True))
-                    elif sibling.name == "div":
-                        text = sibling.get_text(separator=" ", strip=True)
-                        if text:
-                            content.append(text)
-                
-                if content:
-                    description_parts.append(f"## {heading_text}\n" + "\n".join(content))
-            
-            if description_parts:
-                description = "\n\n".join(description_parts)
-            else:
-                # Fallback: get main content area
-                main_content = soup.find("main") or soup.find("article")
-                if main_content:
-                    description = main_content.get_text(separator="\n", strip=True)
-                else:
-                    description = ""
-            
-            # Format description
-            if description:
-                if self.scraper_input.description_format == DescriptionFormat.MARKDOWN:
-                    details["description"] = description
-                elif self.scraper_input.description_format == DescriptionFormat.PLAIN:
-                    details["description"] = re.sub(r'#{1,6}\s*', '', description)
-                else:
-                    details["description"] = description
+            # Extract description if not from JSON-LD
+            if not details.get("description"):
+                details["description"] = self._extract_description_from_html(soup)
 
-            # Extract date posted
-            date_elem = soup.find(string=re.compile(r'Veröffentlicht'))
-            if date_elem:
-                date_text = date_elem.parent.get_text() if date_elem.parent else str(date_elem)
-                details["date_posted"] = parse_date(date_text)
-            
-            # Check for "Neu" tag
-            if soup.find(string=re.compile(r'\bNeu\b')):
-                details["date_posted"] = datetime.now().date()
+            # Format description based on user preference
+            if details.get("description") and self.scraper_input:
+                if self.scraper_input.description_format == DescriptionFormat.PLAIN:
+                    details["description"] = re.sub(r'#{1,6}\s*', '', details["description"])
 
             # Check for remote/homeoffice
             page_text = soup.get_text().lower()
-            details["is_remote"] = "homeoffice" in page_text or "remote" in page_text
+            if not details.get("is_remote"):
+                details["is_remote"] = "homeoffice" in page_text or "remote" in page_text
 
-            # Extract job type
-            if "festanstellung" in page_text:
-                details["job_type"] = [JobType.FULL_TIME]
-            elif "praktikum" in page_text:
-                details["job_type"] = [JobType.INTERNSHIP]
-            elif "werkstudent" in page_text:
-                details["job_type"] = [JobType.PART_TIME]
-            elif "teilzeit" in page_text:
-                details["job_type"] = [JobType.PART_TIME]
+            # Extract job type if not from JSON-LD
+            if not details.get("job_type"):
+                if "festanstellung" in page_text:
+                    details["job_type"] = [JobType.FULL_TIME]
+                elif "praktikum" in page_text:
+                    details["job_type"] = [JobType.INTERNSHIP]
+                elif "werkstudent" in page_text:
+                    details["job_type"] = [JobType.PART_TIME]
+                elif "teilzeit" in page_text:
+                    details["job_type"] = [JobType.PART_TIME]
 
-            # Extract salary if present
-            salary_text = soup.find(string=re.compile(r'\d+\s*bis\s*\d+\s*€'))
-            if salary_text:
-                min_sal, max_sal, currency, interval = parse_salary(str(salary_text))
-                if min_sal and max_sal:
-                    details["compensation"] = Compensation(
-                        min_amount=min_sal,
-                        max_amount=max_sal,
-                        currency=currency or "EUR",
-                        interval=CompensationInterval.YEARLY if interval == "yearly" else CompensationInterval.MONTHLY,
-                    )
+            # Extract salary if present and not from JSON-LD
+            if not details.get("compensation"):
+                salary_text = soup.find(string=re.compile(r'\d+\s*bis\s*\d+\s*€'))
+                if salary_text:
+                    min_sal, max_sal, currency, interval = parse_salary(str(salary_text))
+                    if min_sal and max_sal:
+                        details["compensation"] = Compensation(
+                            min_amount=min_sal,
+                            max_amount=max_sal,
+                            currency=currency or "EUR",
+                            interval=CompensationInterval.YEARLY if interval == "yearly" else CompensationInterval.MONTHLY,
+                        )
 
-            # Extract location
-            location_elem = soup.find(string=re.compile(r'Standort'))
-            if location_elem:
-                location_parent = location_elem.parent
-                if location_parent:
-                    location_text = location_parent.get_text(strip=True)
-                    location_text = location_text.replace("Standort", "").strip()
-                    details["location"] = parse_location(location_text)
+            # Extract location if not from JSON-LD
+            if not details.get("location"):
+                location_elem = soup.find(string=re.compile(r'Standort'))
+                if location_elem:
+                    location_parent = location_elem.parent
+                    if location_parent:
+                        location_text = location_parent.get_text(strip=True)
+                        location_text = location_text.replace("Standort", "").strip()
+                        details["location"] = parse_location(location_text)
 
             return details
 
         except Exception as e:
             log.error(f"Error getting job details from {job_url}: {str(e)}")
             return {}
+
+    def _extract_json_ld(self, soup: BeautifulSoup) -> Dict[str, Any]:
+        """
+        Extracts job details from JSON-LD structured data.
+        
+        :param soup: BeautifulSoup object
+        :return: Dictionary with extracted details
+        """
+        details = {}
+        
+        for script in soup.find_all("script", {"type": "application/ld+json"}):
+            raw = script.string
+            if not raw or "JobPosting" not in raw:
+                continue
+                
+            try:
+                # Clean control characters that may cause JSON parsing to fail
+                cleaned = re.sub(r'[\x00-\x1f\x7f-\x9f]', ' ', raw)
+                data = json.loads(cleaned)
+                
+                if data.get("@type") != "JobPosting":
+                    continue
+                
+                # Extract title
+                if data.get("title"):
+                    details["title"] = data["title"]
+                
+                # Extract date posted
+                if data.get("datePosted"):
+                    try:
+                        details["date_posted"] = datetime.strptime(
+                            data["datePosted"], "%Y-%m-%d"
+                        ).date()
+                    except ValueError:
+                        pass
+                
+                # Extract description (HTML encoded)
+                if data.get("description"):
+                    desc_html = html.unescape(data["description"])
+                    desc_soup = BeautifulSoup(desc_html, "html.parser")
+                    details["description"] = desc_soup.get_text(separator="\n", strip=True)
+                
+                # Extract location
+                if data.get("jobLocation"):
+                    locations = data["jobLocation"]
+                    if isinstance(locations, list) and locations:
+                        loc = locations[0]
+                    else:
+                        loc = locations
+                    
+                    if loc.get("address"):
+                        addr = loc["address"]
+                        city = addr.get("addressLocality", "")
+                        if city:
+                            details["location"] = Location(city=city, country=Country.GERMANY)
+                
+                # Extract company
+                if data.get("hiringOrganization"):
+                    org = data["hiringOrganization"]
+                    if org.get("name"):
+                        details["company_name"] = org["name"]
+                    if org.get("url"):
+                        details["company_url"] = org["url"]
+                
+                # Extract employment type
+                if data.get("employmentType"):
+                    emp_type = data["employmentType"]
+                    if isinstance(emp_type, str):
+                        emp_type = emp_type.lower()
+                        if "intern" in emp_type:
+                            details["job_type"] = [JobType.INTERNSHIP]
+                        elif "full" in emp_type:
+                            details["job_type"] = [JobType.FULL_TIME]
+                        elif "part" in emp_type:
+                            details["job_type"] = [JobType.PART_TIME]
+                
+                break  # Found JobPosting, stop searching
+                
+            except json.JSONDecodeError as e:
+                log.debug(f"Failed to parse JSON-LD: {e}")
+                continue
+        
+        return details
+
+    def _extract_description_from_html(self, soup: BeautifulSoup) -> str:
+        """
+        Extracts job description from HTML when JSON-LD is not available.
+        
+        Looks for the 'prose' div which contains the main job description.
+        
+        :param soup: BeautifulSoup object
+        :return: Description text
+        """
+        # Look for prose div (Absolventa's main content container)
+        prose_divs = soup.find_all("div", class_=re.compile(r"\bprose\b"))
+        
+        for div in prose_divs:
+            text = div.get_text(separator="\n", strip=True)
+            # Only use divs with substantial content (job descriptions)
+            if len(text) > 200:
+                return text
+        
+        # Fallback: try to get main content area
+        main_content = soup.find("main") or soup.find("article")
+        if main_content:
+            return main_content.get_text(separator="\n", strip=True)
+        
+        return ""

@@ -7,10 +7,12 @@ IT, and professional positions.
 
 from __future__ import annotations
 
+import html
+import json
 import re
 import urllib.parse
 from datetime import datetime
-from typing import Optional
+from typing import Optional, Dict, Any
 from bs4 import BeautifulSoup
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
@@ -357,7 +359,23 @@ class StepStone(Scraper):
                 response = self.session.get(job.job_url)
                 if response.status_code == 200:
                     soup = BeautifulSoup(response.text, "html.parser")
-                    job.description = self._extract_description(soup)
+                    
+                    # Try JSON-LD first (most reliable)
+                    json_ld_data = self._extract_json_ld(soup)
+                    if json_ld_data:
+                        if json_ld_data.get("description"):
+                            job.description = json_ld_data["description"]
+                        # Always prefer company name from JSON-LD as URL parsing is unreliable
+                        if json_ld_data.get("company_name"):
+                            job.company_name = json_ld_data["company_name"]
+                        if json_ld_data.get("date_posted") and not job.date_posted:
+                            job.date_posted = json_ld_data["date_posted"]
+                        if json_ld_data.get("location") and not job.location:
+                            job.location = json_ld_data["location"]
+                    
+                    # Fall back to HTML parsing if JSON-LD didn't have description
+                    if not job.description:
+                        job.description = self._extract_description_from_html(soup)
                     
                     # Try to extract additional info
                     job_type = self._extract_job_type(soup)
@@ -382,20 +400,132 @@ class StepStone(Scraper):
         
         return results
 
+    def _extract_json_ld(self, soup: BeautifulSoup) -> Dict[str, Any]:
+        """
+        Extracts job details from JSON-LD structured data.
+        
+        :param soup: BeautifulSoup object
+        :return: Dictionary with extracted details
+        """
+        details = {}
+        
+        for script in soup.find_all("script", {"type": "application/ld+json"}):
+            raw = script.string
+            if not raw or "JobPosting" not in raw:
+                continue
+                
+            try:
+                # Clean control characters that may cause JSON parsing to fail
+                cleaned = re.sub(r'[\x00-\x1f\x7f-\x9f]', ' ', raw)
+                data = json.loads(cleaned)
+                
+                if data.get("@type") != "JobPosting":
+                    continue
+                
+                # Extract title
+                if data.get("title"):
+                    details["title"] = data["title"]
+                
+                # Extract date posted
+                if data.get("datePosted"):
+                    try:
+                        details["date_posted"] = datetime.strptime(
+                            data["datePosted"], "%Y-%m-%d"
+                        ).date()
+                    except ValueError:
+                        pass
+                
+                # Extract description (HTML encoded)
+                if data.get("description"):
+                    desc_html = html.unescape(data["description"])
+                    details["description"] = self._format_html_description(desc_html)
+                
+                # Extract location
+                if data.get("jobLocation"):
+                    locations = data["jobLocation"]
+                    if isinstance(locations, list) and locations:
+                        loc = locations[0]
+                    else:
+                        loc = locations
+                    
+                    if loc.get("address"):
+                        addr = loc["address"]
+                        city = addr.get("addressLocality", "")
+                        if city:
+                            details["location"] = Location(city=city)
+                
+                # Extract company
+                if data.get("hiringOrganization"):
+                    org = data["hiringOrganization"]
+                    if org.get("name"):
+                        details["company_name"] = org["name"]
+                
+                break  # Found JobPosting, stop searching
+                
+            except json.JSONDecodeError as e:
+                log.debug(f"Failed to parse JSON-LD: {e}")
+                continue
+        
+        return details
+
+    def _format_html_description(self, desc_html: str) -> str:
+        """
+        Format HTML description into clean text with proper structure.
+        Preserves section headers, list items, and paragraph breaks.
+        """
+        desc_soup = BeautifulSoup(desc_html, "html.parser")
+        
+        # Add newlines before block elements for better separation
+        for tag in desc_soup.find_all(['h1', 'h2', 'h3', 'h4', 'h5', 'h6']):
+            # Add section header formatting
+            tag.insert_before('\n\n')
+            tag.insert_after('\n')
+        
+        for tag in desc_soup.find_all(['p', 'div', 'br']):
+            tag.insert_after('\n')
+        
+        for tag in desc_soup.find_all('li'):
+            tag.insert_before('• ')
+            tag.insert_after('\n')
+        
+        for tag in desc_soup.find_all(['ul', 'ol']):
+            tag.insert_before('\n')
+            tag.insert_after('\n')
+        
+        # Get text and clean up
+        text = desc_soup.get_text(separator='', strip=False)
+        
+        # Clean up excessive whitespace while preserving intentional newlines
+        text = re.sub(r'[ \t]+', ' ', text)  # Normalize horizontal whitespace
+        text = re.sub(r'\n{3,}', '\n\n', text)  # Max 2 consecutive newlines
+        text = re.sub(r'^\s+', '', text)  # Remove leading whitespace
+        text = re.sub(r'\s+$', '', text)  # Remove trailing whitespace
+        
+        # Clean up lines
+        lines = text.split('\n')
+        cleaned_lines = []
+        for line in lines:
+            line = line.strip()
+            if line:
+                cleaned_lines.append(line)
+            elif cleaned_lines and cleaned_lines[-1] != '':
+                cleaned_lines.append('')  # Preserve paragraph breaks
+        
+        return '\n'.join(cleaned_lines)
+
     def _clean_text(self, text: str) -> str:
         """
         Clean text by removing HTML entities and normalizing whitespace.
         """
-        import html
         # Decode HTML entities like &nbsp;, &amp;, etc.
         text = html.unescape(text)
         # Normalize whitespace
         text = re.sub(r'\s+', ' ', text).strip()
         return text
 
-    def _extract_description(self, soup: BeautifulSoup) -> Optional[str]:
+    def _extract_description_from_html(self, soup: BeautifulSoup) -> Optional[str]:
         """
-        Extract job description from detail page as a structured text block.
+        Extract job description from detail page HTML when JSON-LD is not available.
         Uses a robust approach to find content and format it with proper section headers.
         """
         # Patterns to skip navigation/footer/meta sections

@@ -42,6 +42,71 @@ def escape_latex(text: str) -> str:
     ]
     for old, new in replacements:
         text = text.replace(old, new)
+    
+    # Handle Unicode subscript and superscript characters
+    unicode_replacements = [
+        # Subscript numbers
+        ('₀', r'$_0$'),
+        ('₁', r'$_1$'),
+        ('₂', r'$_2$'),
+        ('₃', r'$_3$'),
+        ('₄', r'$_4$'),
+        ('₅', r'$_5$'),
+        ('₆', r'$_6$'),
+        ('₇', r'$_7$'),
+        ('₈', r'$_8$'),
+        ('₉', r'$_9$'),
+        # Superscript numbers
+        ('⁰', r'$^0$'),
+        ('¹', r'$^1$'),
+        ('²', r'$^2$'),
+        ('³', r'$^3$'),
+        ('⁴', r'$^4$'),
+        ('⁵', r'$^5$'),
+        ('⁶', r'$^6$'),
+        ('⁷', r'$^7$'),
+        ('⁸', r'$^8$'),
+        ('⁹', r'$^9$'),
+        # Common chemical/math symbols
+        ('→', r'$\rightarrow$'),
+        ('←', r'$\leftarrow$'),
+        ('↔', r'$\leftrightarrow$'),
+        ('±', r'$\pm$'),
+        ('×', r'$\times$'),
+        ('÷', r'$\div$'),
+        ('≤', r'$\leq$'),
+        ('≥', r'$\geq$'),
+        ('≠', r'$\neq$'),
+        ('≈', r'$\approx$'),
+        ('∞', r'$\infty$'),
+        ('°', r'$^\circ$'),
+        # Greek letters commonly used
+        ('α', r'$\alpha$'),
+        ('β', r'$\beta$'),
+        ('γ', r'$\gamma$'),
+        ('δ', r'$\delta$'),
+        ('μ', r'$\mu$'),
+        ('π', r'$\pi$'),
+        ('σ', r'$\sigma$'),
+        ('Ω', r'$\Omega$'),
+        # Common symbols
+        ('•', r'\textbullet{}'),
+        ('–', r'--'),
+        ('—', r'---'),
+        (''', r"'"),
+        (''', r"'"),
+        ('"', r"``"),
+        ('"', r"''"),
+        ('…', r'\ldots{}'),
+        ('€', r'\texteuro{}'),
+        ('£', r'\textsterling{}'),
+        ('©', r'\textcopyright{}'),
+        ('®', r'\textregistered{}'),
+        ('™', r'\texttrademark{}'),
+    ]
+    for old, new in unicode_replacements:
+        text = text.replace(old, new)
+    
     return text
 
 
