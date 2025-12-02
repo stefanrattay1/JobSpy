@@ -19,6 +19,8 @@ from pathlib import Path
 import pandas as pd
 from openai import OpenAI
 
+from prompt_utils import build_cover_letter_system_prompt
+
 try:
     import pyperclip
     CLIPBOARD_AVAILABLE = True
@@ -217,39 +219,6 @@ def read_pdf_as_base64(pdf_path: Path) -> str:
         return base64.standard_b64encode(f.read()).decode("utf-8")
 
 
-def build_system_prompt(prompt_config: dict, language: str) -> str:
-    """Build the system prompt from the configuration."""
-    guidelines = prompt_config.get("coverLetterGuidelines", {})
-    
-    lang_instruction = (
-        "Write the cover letter in German." if language == 'de' 
-        else "Write the cover letter in English."
-    )
-    
-    system_prompt = f"""You are an expert cover letter writer. {lang_instruction}
-
-Follow these guidelines:
-
-VOICE:
-- Perspective: {guidelines.get('voice', {}).get('perspective', 'First person')}
-- Tone: {guidelines.get('voice', {}).get('tone', 'Friendly, professional and confident')}
-- Style: {guidelines.get('voice', {}).get('style', 'Natural, human and conversational')}
-
-CONTENT FOCUS:
-{chr(10).join('- ' + item for item in guidelines.get('contentFocus', []))}
-
-LENGTH: {guidelines.get('length', 'Approximately one page')}
-
-STRUCTURE:
-Opening: {', '.join(guidelines.get('structure', {}).get('opening', []))}
-Body: {', '.join(guidelines.get('structure', {}).get('body', []))}
-Fit Paragraph: {guidelines.get('structure', {}).get('fitParagraph', '')}
-Closing: {guidelines.get('structure', {}).get('closing', '')}
-
-OUTPUT: {guidelines.get('output', 'Provide only the cover letter text without explanations.')}
-"""
-    return system_prompt
-
 
 def build_job_description(job: pd.Series) -> str:
     """Build the job description text from a job entry."""
@@ -280,7 +249,7 @@ def generate_cover_letter(job: pd.Series, prompt_config: dict, language: str) ->
     job_description = build_job_description(job)
     
     # Build the system prompt
-    system_prompt = build_system_prompt(prompt_config, language)
+    system_prompt = build_cover_letter_system_prompt(prompt_config, language)
     
     # Read CV as base64
     cv_base64 = read_pdf_as_base64(cv_path)

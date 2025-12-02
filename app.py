@@ -26,7 +26,12 @@ load_dotenv()
 # Server configuration (can be overridden by environment variables)
 SERVER_HOST = os.getenv("JOBSPY_HOST", "127.0.0.1")
 SERVER_PORT = int(os.getenv("JOBSPY_PORT", "5000"))
-DEBUG_MODE = os.getenv("JOBSPY_DEBUG", "false").lower() == "true"
+debug_env = os.getenv("JOBSPY_DEBUG")
+if debug_env is None:
+    # Default to development server with auto-reload when no env override
+    DEBUG_MODE = True
+else:
+    DEBUG_MODE = debug_env.lower() == "true"
 
 # Paths (can be overridden by environment variables)
 SCRIPT_DIR = Path(__file__).parent

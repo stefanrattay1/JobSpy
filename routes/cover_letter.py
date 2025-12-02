@@ -15,6 +15,7 @@ from flask import Blueprint, request, jsonify, current_app
 from openai import OpenAI, OpenAIError
 
 import latex_compiler
+from prompt_utils import build_cover_letter_system_prompt
 
 logger = logging.getLogger(__name__)
 
@@ -72,64 +73,6 @@ def sanitize_for_filename(text: str, max_length: int) -> str:
     safe_text = re.sub(r'[<>:"/\\|?*\x00-\x1f]', '', text)
     safe_text = safe_text.replace(' ', '_').replace('/', '-')
     return safe_text[:max_length]
-
-
-def build_system_prompt(language: str, prompt_config: dict) -> str:
-    """Build system prompt from configuration."""
-    guidelines = prompt_config.get("coverLetterGuidelines", {})
-    
-    # Get language-specific settings
-    lang_key = "german" if language == 'de' else "english"
-    lang_adaptation = guidelines.get('languageAdaptation', {}).get(lang_key, {})
-    
-    # Core directive
-    primary_directive = guidelines.get('primaryDirective', 
-        'Write a cover letter using ONLY facts from the CV. Never invent or embellish.')
-    
-    # Language-specific details
-    formality = lang_adaptation.get('formality', '')
-    salutation = lang_adaptation.get('salutation', 'Dear Hiring Team,')
-    closing = lang_adaptation.get('closing', 'Best regards,')
-    conventions = lang_adaptation.get('conventions', [])
-    
-    # Writing principles
-    principles = guidelines.get('writingPrinciples', [])
-    
-    # Structure
-    structure = guidelines.get('structure', {})
-    opening = structure.get('opening', '')
-    body = structure.get('body', '')
-    closing_structure = structure.get('closing', '')
-    
-    # Constraints
-    constraints = guidelines.get('constraints', {})
-    length = constraints.get('length', '280–350 words')
-    output_format = constraints.get('format', 'Plain text only.')
-    
-    lang_name = "German" if language == 'de' else "English"
-    
-    return f"""You are an expert cover letter writer. Write in {lang_name}.
-
-ABSOLUTE RULE: {primary_directive}
-
-LANGUAGE & TONE ({lang_name.upper()}):
-{formality}
-{chr(10).join('• ' + c for c in conventions)}
-
-WRITING PRINCIPLES:
-{chr(10).join('• ' + p for p in principles)}
-
-STRUCTURE:
-• Opening: {opening}
-• Body: {body}
-• Closing: {closing_structure}
-
-FORMAT:
-• Salutation: {salutation}
-• Sign-off: {closing}
-• Length: {length}
-• {output_format}
-"""
 
 
 @cover_letter_bp.route("/jobs")
@@ -261,7 +204,7 @@ JOB DESCRIPTION:
 {job.get('description', 'No description available')}
 """
         
-        system_prompt = build_system_prompt(language, current_app.config['PROMPT_CONFIG'])
+        system_prompt = build_cover_letter_system_prompt(current_app.config['PROMPT_CONFIG'], language)
         
         client = OpenAI()
         result = client.responses.create(
@@ -577,7 +520,7 @@ JOB DESCRIPTION:
 {job.get('description', 'No description available')}
 """
         
-        system_prompt = build_system_prompt(language, current_app.config['PROMPT_CONFIG'])
+        system_prompt = build_cover_letter_system_prompt(current_app.config['PROMPT_CONFIG'], language)
         
         client = OpenAI()
         result = client.responses.create(
