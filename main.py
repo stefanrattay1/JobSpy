@@ -7,69 +7,23 @@ from jobspy import scrape_jobs
 from ai_sorter import group_and_ai_sort_jobs  # AI commute-tier + ranking
 from travel_time_filter_here import annotate_travel_times
 from output import save_jobs_with_style
+from config import JobSearchConfig, get_job_search_config
 
 
 def main() -> None:
     """
     Fetch process engineer jobs in Düsseldorf and save to CSV.
     """
-    # Supported: LinkedIn (global), Indeed/Glassdoor (country needed), Absolventa (Germany), StepStone (Germany)
-    sites = [
-        "indeed",
-        "linkedin",
-        "absolventa",  # German job portal for graduates/young professionals
-        "stepstone",   # Major German job portal, excellent for engineering positions
-        # "google",  # excluded: radius (distance) filtering not directly supported the same way
-        # "glassdoor",
-    ]
+    search_config: JobSearchConfig = get_job_search_config()
 
-    # Multi-pass queries (refined via config_tester multi-location scoring 2025-09-07).
-    # Consolidated high-performing & niche terms (English + German); broadened list for
-    # more targeted electrolyzer / hydrogen / modeling roles across NRW cluster.
-    # You can override via env BEST_QUERIES (comma-separated) if needed.
-    queries_env = os.getenv("BEST_QUERIES", "").strip()
-    if queries_env:
-        queries: list[str] = [q.strip() for q in queries_env.split(",") if q.strip()]
-    else:
-        queries: list[str] = [
-            # Core & broad
-            "process engineer",
-            "process engineering simulation",
-            # Modeling / data
-            #"process modeling engineer",
-            # Energy / electrochemistry
-            #"hydrogen process engineer",
-            "electrolyzer process engineer",
-            #"electrochemical process engineer",
-            # German variants
-            "Prozessingenieur Simulation",
-            "Verfahrenstechnik Simulation",
-        ]
-
-    # Multiple NRW locations (override with LOCATIONS="Loc1;Loc2" )
-    locations_env = os.getenv("LOCATIONS", "").strip()
-    if locations_env:
-        locations: list[str] = [l.strip() for l in locations_env.split(";") if l.strip()]
-    else:
-        locations = [
-            "Düsseldorf, Germany",
-            "Leverkusen, Germany",
-            "Dormagen, Germany",
-            "Duisburg, Germany",
-            "Cologne, Germany",
-            "Mülheim an der Ruhr, Germany",
-            "Oberhausen, Germany",
-            "Wuppertal, Germany",
-        ]
-
-    # Tweak as needed (allow env overrides for quick tests)
-    results_wanted = int(os.getenv("RESULTS_WANTED", "70"))  # per site, per query
-    hours_old = int(os.getenv("HOURS_OLD", "450"))  # search window in hours
-    distance_km = int(os.getenv("DISTANCE_KM", "40"))  # radius filter in kilometers for supported sites
-    distance_miles = int(distance_km / 1.60934)  # convert to miles for API
-
-    # LinkedIn description fetch (enabled by default, set LINKEDIN_FETCH_DESC=0 to disable)
-    linkedin_fetch_description = os.getenv("LINKEDIN_FETCH_DESC", "1") == "1"
+    sites = search_config.sites
+    queries = search_config.queries
+    locations = search_config.locations
+    results_wanted = search_config.results_wanted  # per site, per query
+    hours_old = search_config.hours_old  # search window in hours
+    distance_km = search_config.distance_km  # radius filter in kilometers for supported sites
+    distance_miles = search_config.distance_miles  # convert to miles for API
+    linkedin_fetch_description = search_config.linkedin_fetch_description
 
     all_jobs_frames: list[pd.DataFrame] = []
     total_found = 0
@@ -88,7 +42,7 @@ def main() -> None:
                     distance=distance_miles,  # converted from km to miles internally
                     results_wanted=results_wanted,
                     hours_old=hours_old,
-                    country_indeed="Germany",
+                    country_indeed=search_config.country_indeed,
                     description_format="markdown",
                     enforce_annual_salary=True,
                     linkedin_fetch_description=linkedin_fetch_description,
@@ -224,18 +178,16 @@ def main() -> None:
 
     # Annotate with HERE travel times
     print("\n🧭 Annotating travel times (HERE)...")
-    # Use HOME_ADDRESS env var if set; default to your home address
-    HOME_ADDRESS = os.getenv("HOME_ADDRESS", "Adersstraße 74, Düsseldorf, Germany")
     # Define the single desired CSV output (timestamped) ahead of try so it's in scope later
     times_csv_path = f"reports/jobs_multi_locations_with_times_{timestamp}.csv"
     try:
         jobs = annotate_travel_times(
             jobs,
-            home_address=HOME_ADDRESS,
+            home_address=search_config.home_address,
             country_bias="DE",
             departure_time=None,  # use 'now' semantics
-            max_drive_min=45,
-            max_transit_min=60,
+            max_drive_min=search_config.max_drive_min,
+            max_transit_min=search_config.max_transit_min,
         )
         os.makedirs(os.path.dirname(times_csv_path), exist_ok=True)
         jobs.to_csv(
@@ -249,7 +201,7 @@ def main() -> None:
         print(f"Skipping travel-time annotation due to error: {e}")
     # Optional AI-based ranking modifies the in-memory DataFrame; overwrite same CSV if applied
     try:
-        if not jobs.empty and os.getenv("AI_SORT", "1").lower() not in {"0", "false", "no"}:
+        if not jobs.empty and search_config.ai_sort_enabled:
             print("\n🤖 Applying AI commute-tier ranking (low/medium/large by transit thirds)...")
             jobs = group_and_ai_sort_jobs(jobs)
             # Overwrite CSV with ranked ordering

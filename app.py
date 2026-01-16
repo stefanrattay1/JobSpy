@@ -11,34 +11,21 @@ This is the main entry point for the Flask application.
 
 import logging
 import os
-from pathlib import Path
-
-from dotenv import load_dotenv
 from flask import Flask
 
-# Load environment variables from .env file
-load_dotenv()
-
-# =============================================================================
-# Configuration Constants
-# =============================================================================
-
-# Server configuration (can be overridden by environment variables)
-SERVER_HOST = os.getenv("JOBSPY_HOST", "127.0.0.1")
-SERVER_PORT = int(os.getenv("JOBSPY_PORT", "5000"))
-debug_env = os.getenv("JOBSPY_DEBUG")
-if debug_env is None:
-    # Default to development server with auto-reload when no env override
-    DEBUG_MODE = True
-else:
-    DEBUG_MODE = debug_env.lower() == "true"
-
-# Paths (can be overridden by environment variables)
-SCRIPT_DIR = Path(__file__).parent
-PERSONAL_DIR = Path(os.getenv("JOBSPY_PERSONAL_DIR", SCRIPT_DIR / "personal"))
-REPORTS_DIR = Path(os.getenv("JOBSPY_REPORTS_DIR", SCRIPT_DIR / "reports"))
-COVER_LETTERS_DIR = Path(os.getenv("JOBSPY_OUTPUT_DIR", SCRIPT_DIR / "cover_letters"))
-CACHE_DIR = Path(os.getenv("JOBSPY_CACHE_DIR", SCRIPT_DIR / "cache"))
+from config import (
+    CACHE_DIR,
+    COVER_LETTERS_DIR,
+    DEBUG_MODE,
+    LOG_DATE_FORMAT,
+    LOG_FORMAT,
+    PERSONAL_DIR,
+    REPORTS_DIR,
+    SCRIPT_DIR,
+    SERVER_HOST,
+    SERVER_PORT,
+    ensure_directories,
+)
 
 # =============================================================================
 # Logging Configuration
@@ -46,8 +33,8 @@ CACHE_DIR = Path(os.getenv("JOBSPY_CACHE_DIR", SCRIPT_DIR / "cache"))
 
 logging.basicConfig(
     level=logging.DEBUG if DEBUG_MODE else logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
-    datefmt='%Y-%m-%d %H:%M:%S'
+    format=LOG_FORMAT,
+    datefmt=LOG_DATE_FORMAT,
 )
 logger = logging.getLogger(__name__)
 
@@ -58,6 +45,7 @@ logger = logging.getLogger(__name__)
 
 def create_app() -> Flask:
     """Create and configure the Flask application."""
+    ensure_directories()
     app = Flask(__name__, template_folder='templates')
     
     # Store application configuration

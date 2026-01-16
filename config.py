@@ -57,25 +57,53 @@ COVER_LETTER_MODEL = os.getenv("COVER_LETTER_MODEL", "gpt-5.1")
 
 
 # =============================================================================
+# Helper utilities
+# =============================================================================
+
+def _split_env_list(name: str, sep: str = ",") -> Optional[List[str]]:
+    raw = os.getenv(name, "").strip()
+    if not raw:
+        return None
+    return [part.strip() for part in raw.split(sep) if part.strip()]
+
+
+def _get_env_int(name: str, default: int) -> int:
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        return int(raw)
+    except ValueError:
+        return default
+
+
+def _get_env_bool(name: str, default: bool) -> bool:
+    raw = os.getenv(name)
+    if raw is None:
+        return default
+    return raw.strip().lower() in {"1", "true", "yes", "y", "on"}
+
+
+# =============================================================================
 # Job Search Defaults
 # =============================================================================
 
 @dataclass
 class JobSearchConfig:
     """Configuration for job search parameters."""
-    
+
     sites: List[str] = field(default_factory=lambda: [
         "indeed", "linkedin", "absolventa", "stepstone"
     ])
-    
+
     queries: List[str] = field(default_factory=lambda: [
-        "process engineer",
-        "process engineering simulation",
-        "electrolyzer process engineer",
-        "Prozessingenieur Simulation",
+        "chemical engineer",
+        "chemical engineering simulation",
+        "electrolyzer chemical engineer",
         "Verfahrenstechnik Simulation",
+        "Verfahrenstechnik",
     ])
-    
+
     locations: List[str] = field(default_factory=lambda: [
         "Düsseldorf, Germany",
         "Leverkusen, Germany",
@@ -86,54 +114,61 @@ class JobSearchConfig:
         "Oberhausen, Germany",
         "Wuppertal, Germany",
     ])
-    
+
     results_wanted: int = 70
     hours_old: int = 450
     distance_km: int = 40
     linkedin_fetch_description: bool = True
     country_indeed: str = "Germany"
-    
+
     # Travel time settings
-    home_address: str = "Adersstraße 74, Düsseldorf, Germany"
+    home_address: str = "Your Address, City, Country"
     max_drive_min: int = 45
     max_transit_min: int = 60
-    
+
     # Processing options
     ai_sort_enabled: bool = True
     generate_reports: bool = True
-    
+
     @classmethod
     def from_env(cls) -> "JobSearchConfig":
         """Create a JobSearchConfig from environment variables."""
         config = cls()
-        
-        # Override with environment variables if set
-        if os.getenv("BEST_QUERIES"):
-            config.queries = [
-                q.strip() for q in os.getenv("BEST_QUERIES", "").split(",") 
-                if q.strip()
-            ]
-        
-        if os.getenv("LOCATIONS"):
-            config.locations = [
-                loc.strip() for loc in os.getenv("LOCATIONS", "").split(";") 
-                if loc.strip()
-            ]
-        
-        if os.getenv("RESULTS_WANTED"):
-            config.results_wanted = int(os.getenv("RESULTS_WANTED", "70"))
-        
-        if os.getenv("HOURS_OLD"):
-            config.hours_old = int(os.getenv("HOURS_OLD", "450"))
-        
-        if os.getenv("DISTANCE_KM"):
-            config.distance_km = int(os.getenv("DISTANCE_KM", "40"))
-        
-        if os.getenv("HOME_ADDRESS"):
-            config.home_address = os.getenv("HOME_ADDRESS", config.home_address)
-        
+
+        # List overrides
+        sites = _split_env_list("SITES")
+        if sites:
+            config.sites = sites
+
+        queries = _split_env_list("BEST_QUERIES")
+        if queries:
+            config.queries = queries
+
+        locations = _split_env_list("LOCATIONS", sep=";")
+        if locations:
+            config.locations = locations
+
+        # Simple scalar overrides
+        config.results_wanted = _get_env_int("RESULTS_WANTED", config.results_wanted)
+        config.hours_old = _get_env_int("HOURS_OLD", config.hours_old)
+        config.distance_km = _get_env_int("DISTANCE_KM", config.distance_km)
+        config.max_drive_min = _get_env_int("MAX_DRIVE_MIN", config.max_drive_min)
+        config.max_transit_min = _get_env_int("MAX_TRANSIT_MIN", config.max_transit_min)
+
+        # Booleans
+        config.linkedin_fetch_description = _get_env_bool(
+            "LINKEDIN_FETCH_DESCRIPTION",
+            _get_env_bool("LINKEDIN_FETCH_DESC", config.linkedin_fetch_description),
+        )
+        config.ai_sort_enabled = _get_env_bool("AI_SORT", config.ai_sort_enabled)
+        config.generate_reports = _get_env_bool("GENERATE_REPORTS", config.generate_reports)
+
+        # Strings
+        config.home_address = os.getenv("HOME_ADDRESS", config.home_address)
+        config.country_indeed = os.getenv("COUNTRY_INDEED", config.country_indeed)
+
         return config
-    
+
     @property
     def distance_miles(self) -> int:
         """Convert distance_km to miles for APIs that require miles."""

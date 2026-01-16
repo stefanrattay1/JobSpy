@@ -112,7 +112,18 @@ JOBSPY_PORT=5000
 JOBSPY_DEBUG=false
 ```
 
-### 2. Personal Files Setup
+### 2. Python Config (optional)
+
+Copy and adjust the Python config without committing personal defaults:
+
+```bash
+cp config.example.py config.py
+# edit config.py with your defaults (sites, queries, commute limits)
+```
+
+Environment variables still override values in `config.py`, so you can keep that file minimal.
+
+### 3. Personal Files Setup
 
 Copy the example files and customize them with your information:
 
@@ -128,7 +139,7 @@ cp templates/cover_letter_template.example.tex templates/cover_letter_template.t
 # - personal/CV_de.pdf (German CV)
 ```
 
-### 3. Cache Files (Auto-generated)
+### 4. Cache Files (Auto-generated)
 
 The following cache files are created automatically but you can initialize them:
 

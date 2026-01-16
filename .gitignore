@@ -27,6 +27,7 @@ build/
 # Environment variables
 .env
 .env.local
+config.local.py
 
 # Personal data - DO NOT COMMIT
 # Ignore everything in personal/ except example files
