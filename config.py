@@ -32,7 +32,7 @@ TEMPLATES_DIR = SCRIPT_DIR / "templates"
 # Server Configuration
 # =============================================================================
 
-SERVER_HOST = os.getenv("JOBSPY_HOST", "127.0.0.1")
+SERVER_HOST = os.getenv("JOBSPY_HOST", "0.0.0.0")
 SERVER_PORT = int(os.getenv("JOBSPY_PORT", "5000"))
 DEBUG_MODE = os.getenv("JOBSPY_DEBUG", "false").lower() == "true"
 

@@ -1064,6 +1064,13 @@
     </style>
 </head>
 <body>
+    <!-- No JavaScript fallback -->
+    <noscript>
+        <div style="padding: 20px; background: #fee2e2; color: #991b1b; text-align: center;">
+            JavaScript is required for this application to work. Please enable JavaScript in your browser.
+        </div>
+    </noscript>
+    
     <div class="app-container">
         <!-- Sidebar -->
         <aside class="sidebar">
@@ -1077,7 +1084,7 @@
             </div>
             
             <!-- Search Sidebar Content -->
-            <div id="sidebar-search" class="view-container active">
+            <div id="sidebar-search" class="view-container active" style="display: flex;">
                 <div class="card-body">
                     <p style="font-size: 13px; color: var(--text-secondary); line-height: 1.5;">
                         Configure your job search parameters and start a new search. Results will be saved as CSV files which you can then use to generate cover letters.
@@ -1156,7 +1163,7 @@
         <main class="main-content">
             
             <!-- Job Search View -->
-            <div id="view-search" class="view-container active">
+            <div id="view-search" class="view-container active" style="display: flex;">
                 <div class="content-scroll">
                     <div class="card">
                         <div class="card-header">
